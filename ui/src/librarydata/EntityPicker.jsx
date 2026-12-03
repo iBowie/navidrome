@@ -1,7 +1,7 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useGetList } from 'react-admin'
 import { KIND_NAME_FIELD } from './fields'
-import { List, ListItem, ListItemText, Paper, TextField } from '@material-ui/core'
+import { List, ListItem, ListItemText, Paper, Popper, TextField } from '@material-ui/core'
 
 const KIND_SORT = {
   song: { field: 'title', order: 'ASC' },
@@ -16,6 +16,7 @@ export const EntityPicker = ({ resource, label, value, onPick, excludeId }) => {
     value ? value[KIND_NAME_FIELD[resource]] ?? '' : '',
   )
   const [open, setOpen] = useState(false)
+  const anchorRef = useRef(null)
   const { ids, data } = useGetList(resource, {
     pagination: { page: 1, perPage: 500 },
     sort: KIND_SORT[resource],
@@ -35,7 +36,7 @@ export const EntityPicker = ({ resource, label, value, onPick, excludeId }) => {
       .slice(0, 8)
   }, [ids, data, search, resource, excludeId])
   return (
-    <div style={{ position: 'relative', flex: 1, minWidth: 220 }}>
+    <div ref={anchorRef} style={{ position: 'relative', flex: 1, minWidth: 220 }}>
       <TextField
         fullWidth
         label={label}
@@ -48,12 +49,15 @@ export const EntityPicker = ({ resource, label, value, onPick, excludeId }) => {
           onPick(null)
         }}
       />
-      {open && matches.length > 0 && (
+      {/* Popper portals to <body> so the list is not clipped by scrolling containers (e.g. DialogContent) */}
+      <Popper
+        open={open && matches.length > 0}
+        anchorEl={anchorRef.current}
+        placement="bottom-start"
+        style={{ width: anchorRef.current?.clientWidth, zIndex: 1500 }}
+      >
         <Paper
           style={{
-            position: 'absolute',
-            zIndex: 10,
-            width: '100%',
             maxHeight: 260,
             overflow: 'auto',
           }}
@@ -77,7 +81,7 @@ export const EntityPicker = ({ resource, label, value, onPick, excludeId }) => {
             ))}
           </List>
         </Paper>
-      )}
+      </Popper>
     </div>
   )
 }
