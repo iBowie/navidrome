@@ -41,6 +41,14 @@ func validLang(lang string) bool {
 	return lang != "" && !strings.ContainsAny(lang, `/\`) && !strings.Contains(lang, "..")
 }
 
+// requestLang is the language the client asked for with lang=, or "" when it did not.
+func requestLang(r *http.Request) string {
+	if lang, _ := req.Params(r).String("lang"); validLang(lang) {
+		return lang
+	}
+	return ""
+}
+
 // entityKind is a folder under localization/<lang>/; its files hold the overridable fields.
 var entityKinds = map[string]bool{"songs": true, "albums": true, "artists": true}
 

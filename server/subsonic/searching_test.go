@@ -3,6 +3,8 @@ package subsonic
 import (
 	"context"
 	"net/http"
+	"net/url"
+	"os"
 	"strconv"
 
 	"github.com/navidrome/navidrome/core/auth"
@@ -255,6 +257,44 @@ var _ = Describe("Search", func() {
 			Expect(resp.SearchResult2.Artist).To(HaveLen(1))
 			Expect(resp.SearchResult2.Artist[0].CoverArt).To(Equal("ar-ar-1"))
 			Expect(resp.SearchResult2.Artist[0].ArtistImageUrl).ToNot(BeEmpty())
+		})
+	})
+
+	Describe("localized search (bowLocale)", func() {
+		newSearchRequest := func(params ...string) *http.Request {
+			r := newGetRequest(params...)
+			ctx := request.WithUser(r.Context(), model.User{ID: "user1", Libraries: []model.Library{{ID: model.DefaultLibraryID}}})
+			return r.WithContext(ctx)
+		}
+
+		BeforeEach(func() {
+			putUsers(ctx, ds, model.User{ID: "user1", UserName: "testuser"})
+			persistencetest.PutMediaFiles(ctx, ds, model.MediaFile{ID: "mf-1", Title: "Hoshikuzu Rendezvous", LibraryID: model.DefaultLibraryID})
+			Expect(WriteLocalization("ja", "songs", "mf-1", map[string]string{"title": "星屑レンヴュー"})).To(Succeed())
+		})
+
+		AfterEach(func() {
+			Expect(os.RemoveAll(localizationDir())).To(Succeed())
+			localization.drop("ja")
+		})
+
+		It("finds songs by their localized title when lang is sent", func() {
+			resp, err := router.Search3(newSearchRequest("query="+url.QueryEscape("星屑"), "lang=ja"))
+			Expect(err).ToNot(HaveOccurred())
+			Expect(resp.SearchResult3.Song).To(HaveLen(1))
+			Expect(resp.SearchResult3.Song[0].Id).To(Equal("mf-1"))
+		})
+
+		It("does not match the localized title without lang", func() {
+			resp, err := router.Search3(newSearchRequest("query=" + url.QueryEscape("星屑")))
+			Expect(err).ToNot(HaveOccurred())
+			Expect(resp.SearchResult3.Song).To(BeEmpty())
+		})
+
+		It("does not repeat a song the regular search already found", func() {
+			resp, err := router.Search3(newSearchRequest("query=hoshikuzu", "lang=ja"))
+			Expect(err).ToNot(HaveOccurred())
+			Expect(resp.SearchResult3.Song).To(HaveLen(1))
 		})
 	})
 })

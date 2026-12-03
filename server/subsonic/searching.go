@@ -3,8 +3,10 @@ package subsonic
 import (
 	"context"
 	"fmt"
+	"maps"
 	"net/http"
 	"reflect"
+	"slices"
 	"strings"
 	"time"
 
@@ -62,7 +64,7 @@ func callSearch[T any](ctx context.Context, s searchFunc[T], q string, options m
 	}
 }
 
-func (api *Router) searchAll(ctx context.Context, sp *searchParams, musicFolderIds []int) (mediaFiles model.MediaFiles, albums model.Albums, artists model.Artists) {
+func (api *Router) searchAll(ctx context.Context, sp *searchParams, musicFolderIds []int, lang string) (mediaFiles model.MediaFiles, albums model.Albums, artists model.Artists) {
 	start := time.Now()
 	q := sanitize.Accents(strings.ToLower(strings.TrimSuffix(sp.query, "*")))
 
@@ -77,11 +79,11 @@ func (api *Router) searchAll(ctx context.Context, sp *searchParams, musicFolderI
 		artistOpts.Filters = Eq{"library_id": musicFolderIds}
 	}
 
-	// Run searches in parallel
-	g, ctx := errgroup.WithContext(ctx)
-	g.Go(callSearch(ctx, api.ds.MediaFile().Search, q, songOpts, &mediaFiles))
-	g.Go(callSearch(ctx, api.ds.Album().Search, q, albumOpts, &albums))
-	g.Go(callSearch(ctx, api.ds.Artist().Search, q, artistOpts, &artists))
+	// Run searches in parallel. The errgroup cancels its context on Wait, so keep the caller's for later queries.
+	g, gctx := errgroup.WithContext(ctx)
+	g.Go(callSearch(gctx, api.ds.MediaFile().Search, q, songOpts, &mediaFiles))
+	g.Go(callSearch(gctx, api.ds.Album().Search, q, albumOpts, &albums))
+	g.Go(callSearch(gctx, api.ds.Artist().Search, q, artistOpts, &artists))
 	err := g.Wait()
 	if err == nil {
 		log.Debug(ctx, fmt.Sprintf("Search resulted in %d songs, %d albums and %d artists",
@@ -89,7 +91,87 @@ func (api *Router) searchAll(ctx context.Context, sp *searchParams, musicFolderI
 	} else {
 		log.Warn(ctx, "Search was interrupted", "query", sp.query, "elapsedTime", time.Since(start), err)
 	}
+	if q != "" && validLang(lang) {
+		lm, la, lr := api.localizedMatches(ctx, lang, q, musicFolderIds)
+		mediaFiles = mergeLocalized(mediaFiles, lm, func(m model.MediaFile) string { return m.ID }, sp.songCount, sp.songOffset)
+		albums = mergeLocalized(albums, la, func(a model.Album) string { return a.ID }, sp.albumCount, sp.albumOffset)
+		artists = mergeLocalized(artists, lr, func(a model.Artist) string { return a.ID }, sp.artistCount, sp.artistOffset)
+	}
 	return mediaFiles, albums, artists
+}
+
+// localizedMatches (bowLocale) finds entities whose localized title/name/artist contains the query
+// in the client's language. The regular search only sees the embedded tags, so these hits are
+// merged in ahead of them.
+func (api *Router) localizedMatches(ctx context.Context, lang, q string, musicFolderIds []int) (model.MediaFiles, model.Albums, model.Artists) {
+	view := localization.view(lang)
+	if emptyView(view) {
+		return nil, nil, nil
+	}
+	matches := func(kind string, keys ...string) []string {
+		byID := view.entities[kind]
+		var ids []string
+		for _, id := range slices.Sorted(maps.Keys(byID)) {
+			for _, key := range keys {
+				if value, ok := byID[id][key]; ok && strings.Contains(sanitize.Accents(strings.ToLower(value)), q) {
+					ids = append(ids, id)
+					break
+				}
+			}
+		}
+		return ids
+	}
+	inLibrary := func(libraryID int) bool {
+		return len(musicFolderIds) == 0 || slices.Contains(musicFolderIds, libraryID)
+	}
+	var mediaFiles model.MediaFiles
+	for _, id := range matches("songs", "title", "artist") {
+		if mf, err := api.ds.MediaFile().Get(ctx, id); err == nil && inLibrary(mf.LibraryID) {
+			mediaFiles = append(mediaFiles, *mf)
+		}
+	}
+	var albums model.Albums
+	for _, id := range matches("albums", "name", "artist") {
+		if al, err := api.ds.Album().Get(ctx, id); err == nil && inLibrary(al.LibraryID) {
+			albums = append(albums, *al)
+		}
+	}
+	var artists model.Artists
+	for _, id := range matches("artists", "name") {
+		// Artists span libraries, so membership is checked through the repo's library_id filter.
+		filters := Sqlizer(Eq{"id": id})
+		if len(musicFolderIds) > 0 {
+			filters = And{filters, Eq{"library_id": musicFolderIds}}
+		}
+		if ars, err := api.ds.Artist().GetAll(ctx, model.QueryOptions{Filters: filters}); err == nil && len(ars) > 0 {
+			artists = append(artists, ars[0])
+		}
+	}
+	return mediaFiles, albums, artists
+}
+
+// mergeLocalized puts the localized hits first, drops duplicates from the regular results and
+// keeps the page size. Merging is skipped on later pages, where the regular results already
+// account for the offset.
+func mergeLocalized[T any](regular, localized []T, id func(T) string, max, offset int) []T {
+	if len(localized) == 0 || offset != 0 {
+		return regular
+	}
+	seen := make(map[string]bool, len(localized))
+	merged := make([]T, 0, len(localized)+len(regular))
+	for _, item := range localized {
+		seen[id(item)] = true
+		merged = append(merged, item)
+	}
+	for _, item := range regular {
+		if !seen[id(item)] {
+			merged = append(merged, item)
+		}
+	}
+	if max > 0 && len(merged) > max {
+		merged = merged[:max]
+	}
+	return merged
 }
 
 func (api *Router) Search2(r *http.Request) (*responses.Subsonic, error) {
@@ -104,7 +186,7 @@ func (api *Router) Search2(r *http.Request) (*responses.Subsonic, error) {
 	if err != nil {
 		return nil, err
 	}
-	mfs, als, as := api.searchAll(ctx, sp, musicFolderIds)
+	mfs, als, as := api.searchAll(ctx, sp, musicFolderIds, requestLang(r))
 
 	response := newResponse()
 	searchResult2 := &responses.SearchResult2{}
@@ -141,7 +223,7 @@ func (api *Router) Search3(r *http.Request) (*responses.Subsonic, error) {
 	if err != nil {
 		return nil, err
 	}
-	mfs, als, as := api.searchAll(ctx, sp, musicFolderIds)
+	mfs, als, as := api.searchAll(ctx, sp, musicFolderIds, requestLang(r))
 
 	response := newResponse()
 	searchResult3 := &responses.SearchResult3{}
