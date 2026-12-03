@@ -184,6 +184,7 @@ var _ = Describe("MediaRetrievalController", func() {
 
 		BeforeEach(func() {
 			conf.Update(func(c *conf.Options) { c.EnableGravatar = true })
+			putUsers(ctx, ds, regular, other, admin)
 		})
 
 		getAvatar := func(caller model.User, username string) error {
@@ -194,14 +195,6 @@ var _ = Describe("MediaRetrievalController", func() {
 			return err
 		}
 
-		expectNotAuthorized := func(err error) {
-			GinkgoHelper()
-			var subErr subError
-			Expect(errors.As(err, &subErr)).To(BeTrue())
-			Expect(subErr.code).To(Equal(responses.ErrorAuthorizationFail))
-			Expect(w.Header().Get("Location")).To(BeEmpty())
-		}
-
 		It("redirects to the caller's own gravatar", func() {
 			Expect(getAvatar(regular, "REGULAR")).To(Succeed())
 
@@ -209,16 +202,29 @@ var _ = Describe("MediaRetrievalController", func() {
 			Expect(w.Header().Get("Location")).To(Equal(gravatar.Url(regular.Email, 0)))
 		})
 
-		It("refuses a regular user another user's avatar", func() {
-			expectNotAuthorized(getAvatar(regular, other.UserName))
+		It("serves another user's avatar to a logged-in user", func() {
+			Expect(getAvatar(regular, other.UserName)).To(Succeed())
+
+			Expect(w.Code).To(Equal(http.StatusFound))
+			Expect(w.Header().Get("Location")).To(Equal(gravatar.Url(other.Email, 0)))
 		})
 
-		It("refuses an unknown username the same way", func() {
-			expectNotAuthorized(getAvatar(regular, "no-such-user"))
+		It("returns not-found for an unknown username", func() {
+			err := getAvatar(regular, "no-such-user")
+
+			var subErr subError
+			Expect(errors.As(err, &subErr)).To(BeTrue())
+			Expect(subErr.code).To(Equal(responses.ErrorDataNotFound))
 		})
 
-		It("refuses an admin another user's avatar, like getUser", func() {
-			expectNotAuthorized(getAvatar(admin, other.UserName))
+		It("refuses an anonymous caller", func() {
+			r := newGetRequest("username=" + other.UserName)
+			_, err := router.GetAvatar(w, r)
+
+			var subErr subError
+			Expect(errors.As(err, &subErr)).To(BeTrue())
+			Expect(subErr.code).To(Equal(responses.ErrorAuthorizationFail))
+			Expect(w.Header().Get("Location")).To(BeEmpty())
 		})
 	})
 

@@ -27,25 +27,26 @@ func (api *Router) GetAvatar(w http.ResponseWriter, r *http.Request) (*responses
 		return nil, err
 	}
 	ctx := r.Context()
-	loggedUser, ok := request.UserFrom(ctx)
-	if !ok {
-		return nil, newError(responses.ErrorGeneric, "Internal error")
-	}
-	if !strings.EqualFold(username, loggedUser.UserName) {
+	// Avatars are visible to any logged-in user, but not to anonymous callers.
+	if _, ok := request.UserFrom(ctx); !ok {
 		return nil, newError(responses.ErrorAuthorizationFail)
 	}
+	u, err := api.ds.User().FindByUsername(ctx, username)
+	if err != nil {
+		return nil, newError(responses.ErrorDataNotFound, "user not found")
+	}
 	// An uploaded avatar (bowAvatar) wins over Gravatar.
-	if ok, err := serveAvatar(w, r, loggedUser.ID); ok || err != nil {
+	if ok, err := serveAvatar(w, r, u.ID); ok || err != nil {
 		return nil, err
 	}
 	if !conf.Server().EnableGravatar {
 		return api.getPlaceHolderAvatar(w, r)
 	}
-	if loggedUser.Email == "" {
+	if u.Email == "" {
 		log.Warn(ctx, "User needs an email for gravatar to work", "username", username)
 		return api.getPlaceHolderAvatar(w, r)
 	}
-	http.Redirect(w, r, gravatar.Url(loggedUser.Email, 0), http.StatusFound)
+	http.Redirect(w, r, gravatar.Url(u.Email, 0), http.StatusFound) //nolint:gosec // URL is not constructed from user input
 	return nil, nil
 }
 
