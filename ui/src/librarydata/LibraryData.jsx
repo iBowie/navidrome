@@ -15,6 +15,11 @@ import {
   makeStyles,
   MenuItem,
   Paper,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableRow,
   TextField,
 } from '@material-ui/core'
 import httpClient from '../dataProvider/httpClient'
@@ -150,6 +155,57 @@ const LibraryData = () => {
 
   const canLoc = locEntity && locLang.trim() !== ''
 
+  // ── Whole album: every song's overrides in one table, instead of opening each song above.
+  const SONG_FIELDS = KIND_FIELDS.songs
+  const [locAlbum, setLocAlbum] = useState(null)
+  const [albumRows, setAlbumRows] = useState(null) // null = not loaded; [{song, values}]
+  const [albumBusy, setAlbumBusy] = useState(false)
+  const { ids: albumSongIds, data: albumSongData, loaded: albumSongsLoaded } = useGetList('song', {
+    pagination: { page: 1, perPage: 2000 },
+    sort: { field: 'album', order: 'ASC' }, // within one album this is disc/track order, as on the album page
+    filter: { album_id: locAlbum ? locAlbum.id : '-' },
+  })
+  useEffect(() => setAlbumRows(null), [locAlbum, locLang])
+  const loadAlbum = async () => {
+    setAlbumBusy(true)
+    try {
+      const qs = new URLSearchParams({ lang: locLang.trim(), kind: 'songs' })
+      albumSongIds.forEach((id) => qs.append('ids', id))
+      const r = await get('/api/librarydata/localization?' + qs)
+      const overrides = r.values || {}
+      const songs = albumSongIds
+        .map((id) => albumSongData[id])
+        .filter(Boolean)
+        .sort((a, b) => (a.discNumber || 1) - (b.discNumber || 1) || (a.track || 0) - (b.track || 0))
+      setAlbumRows(songs.map((song) => ({ song, values: { ...(overrides[song.id] || {}) } })))
+    } catch (e) {
+      notify('Could not load: ' + e.message, true)
+    } finally {
+      setAlbumBusy(false)
+    }
+  }
+  const setRowValue = (i, field, value) =>
+    setAlbumRows(albumRows.map((row, n) => (n === i ? { ...row, values: { ...row.values, [field]: value } } : row)))
+  const saveAlbum = async () => {
+    setAlbumBusy(true)
+    try {
+      for (const row of albumRows) {
+        await put('/api/librarydata/localization', {
+          lang: locLang.trim(),
+          kind: 'songs',
+          id: row.song.id,
+          values: Object.fromEntries(Object.entries(row.values).filter(([, v]) => v !== '')),
+        })
+      }
+      notify(`Localized tags saved for ${albumRows.length} ${albumRows.length === 1 ? 'song' : 'songs'}`)
+    } catch (e) {
+      notify('Could not save: ' + e.message, true)
+    } finally {
+      setAlbumBusy(false)
+    }
+  }
+  const canAlbum = locAlbum && locLang.trim() !== '' && albumSongsLoaded && !albumBusy
+
   return (
     <div className={classes.root}>
       <Title title="Navidrome - Library data" />
@@ -278,6 +334,54 @@ const LibraryData = () => {
         <Button disabled={!canLoc} variant="contained" color="primary" onClick={saveLocalization} style={{ marginTop: 8, marginLeft: 8 }}>
           Save
         </Button>
+
+        {locKind === 'songs' && (
+          <>
+            <Divider style={{ margin: '16px 0' }} />
+            <div className={classes.row}>
+              <EntityPicker resource="album" label="Whole album: pick one" value={locAlbum} onPick={setLocAlbum} />
+              <Button disabled={!canAlbum} onClick={loadAlbum} style={{ marginTop: 8 }}>
+                Load {albumSongsLoaded && locAlbum ? `(${albumSongIds.length} songs)` : ''}
+              </Button>
+              <Button disabled={!canAlbum || albumRows === null} variant="contained" color="primary" onClick={saveAlbum} style={{ marginTop: 8 }}>
+                Save all
+              </Button>
+            </div>
+            {albumRows !== null && (
+              <Table size="small" style={{ marginTop: 8 }}>
+                <TableHead>
+                  <TableRow>
+                    <TableCell style={{ width: 48 }}>#</TableCell>
+                    <TableCell>Original</TableCell>
+                    {SONG_FIELDS.map((f) => (
+                      <TableCell key={f}>{f}</TableCell>
+                    ))}
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {albumRows.map((row, i) => (
+                    <TableRow key={row.song.id}>
+                      <TableCell>
+                        {row.song.discNumber > 1 ? `${row.song.discNumber}-` : ''}
+                        {row.song.track ?? i + 1}
+                      </TableCell>
+                      <TableCell>
+                        {row.song.title}
+                        <br />
+                        <span style={{ opacity: 0.6 }}>{row.song.artist}</span>
+                      </TableCell>
+                      {SONG_FIELDS.map((f) => (
+                        <TableCell key={f}>
+                          <TextField fullWidth value={row.values[f] || ''} onChange={(e) => setRowValue(i, f, e.target.value)} />
+                        </TableCell>
+                      ))}
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </>
+        )}
       </Section>
 
       {notice && (

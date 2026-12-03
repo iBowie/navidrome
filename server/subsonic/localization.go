@@ -247,6 +247,25 @@ func ReadLocalization(lang, kind, id string) (map[string]string, error) {
 	return fields, nil
 }
 
+// ReadLocalizations answers the overrides of many entities of one kind at once (ids without
+// overrides are left out), for editors that show a whole album's songs.
+func ReadLocalizations(lang, kind string, ids []string) (map[string]map[string]string, error) {
+	if !validLang(lang) || !entityKinds[kind] {
+		return nil, errors.New("lang and kind (songs|albums|artists) are required")
+	}
+	byID := localization.view(lang).entities[kind]
+	out := map[string]map[string]string{}
+	for _, id := range ids {
+		if !validID(id) {
+			continue
+		}
+		if fields, ok := byID[id]; ok {
+			out[id] = fields
+		}
+	}
+	return out, nil
+}
+
 // WriteLocalization upserts one entity's overrides for a language. Fields absent from values keep
 // their current value; a field set to "" is removed; an empty values map deletes the file.
 func WriteLocalization(lang, kind, id string, values map[string]string) error {

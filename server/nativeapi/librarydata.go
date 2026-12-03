@@ -3,6 +3,7 @@ package nativeapi
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/navidrome/navidrome/log"
@@ -91,6 +92,23 @@ func putLinks(w http.ResponseWriter, r *http.Request) {
 
 func getLocalization(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
+	ids := q["ids"]
+	if len(ids) == 1 && strings.Contains(ids[0], ",") {
+		ids = strings.Split(ids[0], ",")
+	}
+	if len(ids) > 0 {
+		if len(ids) > 1000 {
+			http.Error(w, "at most 1000 ids per call", http.StatusBadRequest)
+			return
+		}
+		values, err := subsonic.ReadLocalizations(q.Get("lang"), q.Get("kind"), ids)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		writeJSON(w, r, http.StatusOK, map[string]any{"values": values})
+		return
+	}
 	values, err := subsonic.ReadLocalization(q.Get("lang"), q.Get("kind"), q.Get("id"))
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
