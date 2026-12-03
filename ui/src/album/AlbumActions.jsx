@@ -28,6 +28,11 @@ import {
 import { formatBytes } from '../utils'
 import config from '../config'
 import { RefreshMetadataButton, ToggleFieldsMenu } from '../common'
+import { openLibraryDataDialog } from '../actions'
+import { usePermissions } from 'react-admin'
+import EditIcon from '@material-ui/icons/Edit'
+import LinkIcon from '@material-ui/icons/Link'
+import TranslateIcon from '@material-ui/icons/Translate'
 
 const useStyles = makeStyles({
   toolbar: { display: 'flex', justifyContent: 'space-between', width: '100%' },
@@ -53,6 +58,7 @@ const AlbumActions = ({
   const dispatch = useDispatch()
   const translate = useTranslate()
   const classes = useStyles()
+  const { permissions } = usePermissions()
   const isDesktop = useMediaQuery((theme) => theme.breakpoints.up('md'))
   const isNotSmall = useMediaQuery((theme) => theme.breakpoints.up('sm'))
 
@@ -144,7 +150,54 @@ const AlbumActions = ({
             size="small"
           />
         </div>
-        <div>{isNotSmall && <ToggleFieldsMenu resource="albumSong" />}</div>
+        <div>
+          {isNotSmall && <ToggleFieldsMenu resource="albumSong" />}
+          {permissions === 'admin' && (
+            <>
+              <AlbumButton
+                onClick={() =>
+                  dispatch(
+                    openLibraryDataDialog('type', {
+                      id: record.id,
+                      kind: 'album',
+                      name: record.name,
+                    }),
+                  )
+                }
+                label={'Edit type'}
+              >
+                <EditIcon />
+              </AlbumButton>
+              <AlbumButton
+                onClick={() =>
+                  dispatch(
+                    openLibraryDataDialog('link', {
+                      source: null,
+                      scope: { id: record.id, kind: 'album', name: record.name },
+                    }),
+                  )
+                }
+                label={'Link songs'}
+              >
+                <LinkIcon />
+              </AlbumButton>
+              <AlbumButton
+                onClick={() =>
+                  dispatch(
+                    openLibraryDataDialog('localization', {
+                      id: record.id,
+                      entityKind: 'albums',
+                      name: record.name,
+                    }),
+                  )
+                }
+                label={'Edit localization'}
+              >
+                <TranslateIcon />
+              </AlbumButton>
+            </>
+          )}
+        </div>
       </div>
     </TopToolbar>
   )

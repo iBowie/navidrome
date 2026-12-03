@@ -15,6 +15,9 @@ import CloudDownloadOutlinedIcon from '@material-ui/icons/CloudDownloadOutlined'
 import { RiPlayListAddFill, RiPlayList2Fill } from 'react-icons/ri'
 import QueueMusicIcon from '@material-ui/icons/QueueMusic'
 import ShareIcon from '@material-ui/icons/Share'
+import EditIcon from '@material-ui/icons/Edit'
+import LinkIcon from '@material-ui/icons/Link'
+import TranslateIcon from '@material-ui/icons/Translate'
 import { httpClient } from '../dataProvider'
 import {
   playNext,
@@ -179,8 +182,9 @@ const PlaylistActions = ({ className, ids, data, record, ...rest }) => {
                     }),
                   )
                 }
+                label={'Edit type'}
               >
-                {'Edit type'}
+                <EditIcon />
               </Button>
               <Button
                 onClick={() =>
@@ -191,8 +195,9 @@ const PlaylistActions = ({ className, ids, data, record, ...rest }) => {
                     }),
                   )
                 }
+                label={'Link songs'}
               >
-                {'Link songs'}
+                <LinkIcon />
               </Button>
               <Button
                 onClick={() =>
@@ -204,8 +209,9 @@ const PlaylistActions = ({ className, ids, data, record, ...rest }) => {
                     }),
                   )
                 }
+                label={'Edit localization'}
               >
-                {'Edit localization'}
+                <TranslateIcon />
               </Button>
             </>
           )}
