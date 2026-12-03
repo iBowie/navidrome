@@ -28,7 +28,7 @@ import (
 const maxAvatarBytes = 5 << 20 // uploads above this are rejected before decoding
 
 func avatarDir() string {
-	return filepath.Join(conf.Server.DataFolder.String(), "avatars")
+	return filepath.Join(conf.Server().DataFolder.String(), "avatars")
 }
 
 // avatarFile finds the calling user's uploaded avatar, whatever format it was saved in.

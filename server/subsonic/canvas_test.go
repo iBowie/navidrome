@@ -1,13 +1,16 @@
 package subsonic
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 
+	"github.com/navidrome/navidrome/db"
 	"github.com/navidrome/navidrome/model"
-	"github.com/navidrome/navidrome/tests"
+	"github.com/navidrome/navidrome/persistence"
+	"github.com/navidrome/navidrome/persistence/persistencetest"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )
@@ -15,6 +18,7 @@ import (
 var _ = Describe("GetCanvas", func() {
 	var router *Router
 	var w *httptest.ResponseRecorder
+	var ctx context.Context
 	var lib string
 
 	write := func(name, data string) {
@@ -22,13 +26,15 @@ var _ = Describe("GetCanvas", func() {
 	}
 
 	BeforeEach(func() {
+		ctx = GinkgoT().Context()
+		ds := persistence.New(db.Db())
 		lib = GinkgoT().TempDir()
-		repo := &tests.MockMediaFileRepo{}
-		repo.SetData(model.MediaFiles{
-			{ID: "s1", LibraryPath: lib, Path: "01 - One.flac"},
-			{ID: "s2", LibraryPath: lib, Path: "02 - Two.flac"},
-		})
-		router = New(&tests.MockDataStore{MockedMediaFile: repo}, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
+		persistencetest.SetLibraries(ctx, ds, lib)
+		persistencetest.PutMediaFiles(ctx, ds,
+			model.MediaFile{ID: "s1", Path: "01 - One.flac"},
+			model.MediaFile{ID: "s2", Path: "02 - Two.flac"},
+		)
+		router = New(ds, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
 		w = httptest.NewRecorder()
 	})
 

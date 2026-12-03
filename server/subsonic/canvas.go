@@ -23,7 +23,7 @@ func (api *Router) GetCanvas(w http.ResponseWriter, r *http.Request) (*responses
 	if err != nil {
 		return nil, err
 	}
-	mf, err := api.ds.MediaFile(ctx).Get(id)
+	mf, err := api.ds.MediaFile().Get(ctx, id)
 	if errors.Is(err, model.ErrNotFound) {
 		http.NotFound(w, r)
 		return nil, nil

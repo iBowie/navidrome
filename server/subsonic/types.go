@@ -25,7 +25,7 @@ import (
 // routes (nativeapi/librarydata.go) use these Read/Write cores.
 
 func typesFilePath() string {
-	return filepath.Join(conf.Server.DataFolder.String(), "types.json")
+	return filepath.Join(conf.Server().DataFolder.String(), "types.json")
 }
 
 // ReadTypes answers the current types document, empty maps when none was written yet.

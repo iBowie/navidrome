@@ -46,7 +46,7 @@ type songLink struct {
 }
 
 func linksDir() string {
-	return filepath.Join(conf.Server.DataFolder.String(), "links")
+	return filepath.Join(conf.Server().DataFolder.String(), "links")
 }
 
 func linksFile(id string) string {

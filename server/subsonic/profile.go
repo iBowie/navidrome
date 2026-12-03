@@ -28,11 +28,11 @@ func (api *Router) profileUser(r *http.Request) (*model.User, error) {
 	if err != nil {
 		return nil, err
 	}
-	users := api.ds.User(r.Context())
-	if u, err := users.Get(nameOrID); err == nil {
+	users := api.ds.User()
+	if u, err := users.Get(r.Context(), nameOrID); err == nil {
 		return u, nil
 	}
-	if u, err := users.FindByUsername(nameOrID); err == nil {
+	if u, err := users.FindByUsername(r.Context(), nameOrID); err == nil {
 		return u, nil
 	}
 	return nil, errUserNotFound
@@ -65,7 +65,7 @@ func writeProfileJSON(w http.ResponseWriter, r *http.Request, v any) (*responses
 // substring), most recently active first, at most 10. Any signed-in user may search.
 func (api *Router) SearchUsers(w http.ResponseWriter, r *http.Request) (*responses.Subsonic, error) {
 	query := strings.ToLower(req.Params(r).StringOr("query", ""))
-	users, err := api.ds.User(r.Context()).GetAll()
+	users, err := api.ds.User().GetAll(r.Context())
 	if err != nil {
 		return nil, err
 	}
@@ -108,7 +108,7 @@ func (api *Router) GetUserPlaylists(w http.ResponseWriter, r *http.Request) (*re
 	if err != nil {
 		return nil, err
 	}
-	playlists, err := api.ds.Playlist(r.Context()).GetAll()
+	playlists, err := api.ds.Playlist().GetAll(r.Context())
 	if err != nil {
 		return nil, err
 	}
@@ -146,16 +146,16 @@ func (api *Router) GetUserStarred(w http.ResponseWriter, r *http.Request) (*resp
 	}
 
 	artistOpts := filter.ApplyArtistLibraryFilter(filter.ArtistsByStarred(), musicFolderIds)
-	artists, err := api.ds.Artist(ctx).GetAll(artistOpts)
+	artists, err := api.ds.Artist().GetAll(ctx, artistOpts)
 	if err != nil {
 		return nil, err
 	}
 	albumOpts := filter.ApplyLibraryFilter(filter.ByStarred(), musicFolderIds)
-	albums, err := api.ds.Album(ctx).GetAll(albumOpts)
+	albums, err := api.ds.Album().GetAll(ctx, albumOpts)
 	if err != nil {
 		return nil, err
 	}
-	mediaFiles, err := api.ds.MediaFile(ctx).GetAll(albumOpts)
+	mediaFiles, err := api.ds.MediaFile().GetAll(ctx, albumOpts)
 	if err != nil {
 		return nil, err
 	}

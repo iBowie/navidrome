@@ -34,7 +34,7 @@ import (
 const localizationTTL = 30 * time.Second
 
 func localizationDir() string {
-	return filepath.Join(conf.Server.DataFolder.String(), "localization")
+	return filepath.Join(conf.Server().DataFolder.String(), "localization")
 }
 
 func validLang(lang string) bool {
