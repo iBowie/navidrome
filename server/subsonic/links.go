@@ -26,23 +26,27 @@ import (
 //	links/<song id>.json  {"links": [<SongLink>]}  // every link touching the song, both directions
 //
 //	{"a": "<song id>", "b": "<song id>", "kind": "version|alternate|counterpart",
-//	 "label": "optional display text", "context": ["<playlist or album id>"], "merge": true}
+//	 "label": "optional display text", "context": ["<playlist or album id>"], "merge": true,
+//	 "crossfade": true}
 //
 // "context" empty means the link shows everywhere; otherwise only on those playlist or album
 // pages — the DMCA counterpart, for example, shows its link only in the game OST playlist.
 // "merge" asks clients to render both songs on one line (b under a) where the link is visible.
+// "crossfade" marks the two songs as versions the player may switch between mid-playback,
+// keeping the position.
 // Clients read with getSongLinks (batched by ids); admins edit with saveSongLinks, which keeps the
 // copies under both ends in sync. Advertised as "bowLinks".
 
 const linksTTL = 30 * time.Second
 
 type songLink struct {
-	A       string   `json:"a"`
-	B       string   `json:"b"`
-	Kind    string   `json:"kind"`
-	Label   string   `json:"label,omitempty"`
-	Context []string `json:"context,omitempty"`
-	Merge   bool     `json:"merge,omitempty"`
+	A         string   `json:"a"`
+	B         string   `json:"b"`
+	Kind      string   `json:"kind"`
+	Label     string   `json:"label,omitempty"`
+	Context   []string `json:"context,omitempty"`
+	Merge     bool     `json:"merge,omitempty"`
+	Crossfade bool     `json:"crossfade,omitempty"`
 }
 
 func linksDir() string {
@@ -243,7 +247,7 @@ func (api *Router) SaveSongLinks(w http.ResponseWriter, r *http.Request) (*respo
 // sameLink compares two links field by field (songLink contains a slice, so == doesn't compile).
 func sameLink(x, l songLink) bool {
 	return x.A == l.A && x.B == l.B && x.Kind == l.Kind && x.Label == l.Label &&
-		x.Merge == l.Merge && slices.Equal(x.Context, l.Context)
+		x.Merge == l.Merge && x.Crossfade == l.Crossfade && slices.Equal(x.Context, l.Context)
 }
 
 func removeLinkFrom(otherID, aboutID string, l songLink) error {
