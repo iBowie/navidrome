@@ -191,16 +191,25 @@ func localizeObject(m map[string]any, view *langView) bool {
 	} else {
 		return false
 	}
-	fields, ok := view.entities[kind][id]
-	if !ok {
-		return false
-	}
 	changed := false
-	for _, key := range []string{"title", "name", "artist", "lyrics"} {
-		if value, ok := fields[key]; ok {
-			if _, exists := m[key]; exists {
-				m[key] = value
-				changed = true
+	if fields, ok := view.entities[kind][id]; ok {
+		for _, key := range []string{"title", "name", "artist", "lyrics"} {
+			if value, ok := fields[key]; ok {
+				if _, exists := m[key]; exists {
+					m[key] = value
+					changed = true
+				}
+			}
+		}
+	}
+	// A song's album field is a copy of the album's name, so it needs the album's own override.
+	if kind == "songs" {
+		if albumID, _ := m["albumId"].(string); albumID != "" {
+			if name, ok := view.entities["albums"][albumID]["name"]; ok {
+				if _, exists := m["album"]; exists {
+					m["album"] = name
+					changed = true
+				}
 			}
 		}
 	}

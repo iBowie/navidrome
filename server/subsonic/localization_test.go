@@ -45,4 +45,10 @@ var _ = Describe("ReadLocalizations", func() {
 		_, err = ReadLocalizations("ja", "playlists", []string{"s1"})
 		Expect(err).To(HaveOccurred())
 	})
+
+	It("localizeJSON rewrites a song's album name from the album's overrides", func() {
+		body := []byte(`{"subsonic-response":{"playlist":{"entry":[{"id":"s1","title":"Song","albumId":"al1","album":"Original","artist":"A"}]}}}`)
+		out := string(localizeJSON(body, "ja"))
+		Expect(out).To(ContainSubstring(`"album":"アルバム"`))
+	})
 })
