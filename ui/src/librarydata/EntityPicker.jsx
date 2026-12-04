@@ -1,7 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useGetList } from 'react-admin'
 import { KIND_NAME_FIELD } from './fields'
-import { List, ListItem, ListItemText, Paper, Popper, TextField } from '@material-ui/core'
+import {
+  List,
+  ListItem,
+  ListItemText,
+  Paper,
+  Popper,
+  TextField,
+} from '@material-ui/core'
 
 const KIND_SORT = {
   song: { field: 'title', order: 'ASC' },
@@ -10,30 +17,54 @@ const KIND_SORT = {
   playlist: { field: 'name', order: 'ASC' },
 }
 
+// Server-side search filter fields; 'q' is the only text filter playlists support
+const KIND_SEARCH_FILTER = {
+  song: 'title',
+  album: 'name',
+  artist: 'name',
+  playlist: 'q',
+}
+
 /** A search-as-you-type picker over a react-admin resource; onPick receives the entity (or null). */
 export const EntityPicker = ({ resource, label, value, onPick, excludeId }) => {
   const [search, setSearch] = useState(
-    value ? value[KIND_NAME_FIELD[resource]] ?? '' : '',
+    value ? (value[KIND_NAME_FIELD[resource]] ?? '') : '',
   )
+  // Debounced term sent to the server; filtering client-side would miss anything
+  // beyond the first page of results
+  const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
   const anchorRef = useRef(null)
-  const { ids, data } = useGetList(resource, { page: 1, perPage: 500 }, KIND_SORT[resource])
   useEffect(() => {
-    setSearch(value ? value[KIND_NAME_FIELD[resource]] ?? '' : '')
+    const t = setTimeout(() => setQuery(search.trim()), 250)
+    return () => clearTimeout(t)
+  }, [search])
+  const filter = useMemo(
+    () => (query ? { [KIND_SEARCH_FILTER[resource]]: query } : {}),
+    [query, resource],
+  )
+  const { ids, data } = useGetList(
+    resource,
+    { page: 1, perPage: 20 },
+    KIND_SORT[resource],
+    filter,
+  )
+  useEffect(() => {
+    setSearch(value ? (value[KIND_NAME_FIELD[resource]] ?? '') : '')
   }, [value, resource])
-  const matches = useMemo(() => {
-    const q = search.trim().toLowerCase()
-    return (ids || [])
-      .map((id) => data[id])
-      .filter((e) => e && e.id !== excludeId)
-      .filter(
-        (e) =>
-          !q || (e[KIND_NAME_FIELD[resource]] || '').toLowerCase().includes(q),
-      )
-      .slice(0, 8)
-  }, [ids, data, search, resource, excludeId])
+  const matches = useMemo(
+    () =>
+      (ids || [])
+        .map((id) => data[id])
+        .filter((e) => e && e.id !== excludeId)
+        .slice(0, 8),
+    [ids, data, excludeId],
+  )
   return (
-    <div ref={anchorRef} style={{ position: 'relative', flex: 1, minWidth: 220 }}>
+    <div
+      ref={anchorRef}
+      style={{ position: 'relative', flex: 1, minWidth: 220 }}
+    >
       <TextField
         fullWidth
         label={label}
