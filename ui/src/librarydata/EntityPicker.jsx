@@ -17,10 +17,7 @@ export const EntityPicker = ({ resource, label, value, onPick, excludeId }) => {
   )
   const [open, setOpen] = useState(false)
   const anchorRef = useRef(null)
-  const { ids, data } = useGetList(resource, {
-    pagination: { page: 1, perPage: 500 },
-    sort: KIND_SORT[resource],
-  })
+  const { ids, data } = useGetList(resource, { page: 1, perPage: 500 }, KIND_SORT[resource])
   useEffect(() => {
     setSearch(value ? value[KIND_NAME_FIELD[resource]] ?? '' : '')
   }, [value, resource])

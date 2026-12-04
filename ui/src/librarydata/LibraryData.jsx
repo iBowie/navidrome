@@ -160,11 +160,12 @@ const LibraryData = () => {
   const [locAlbum, setLocAlbum] = useState(null)
   const [albumRows, setAlbumRows] = useState(null) // null = not loaded; [{song, values}]
   const [albumBusy, setAlbumBusy] = useState(false)
-  const { ids: albumSongIds, data: albumSongData, loaded: albumSongsLoaded } = useGetList('song', {
-    pagination: { page: 1, perPage: 2000 },
-    sort: { field: 'album', order: 'ASC' }, // within one album this is disc/track order, as on the album page
-    filter: { album_id: locAlbum ? locAlbum.id : '-' },
-  })
+  const { ids: albumSongIds, data: albumSongData, loaded: albumSongsLoaded } = useGetList(
+    'song',
+    { page: 1, perPage: 2000 },
+    { field: 'album', order: 'ASC' }, // within one album this is disc/track order, as on the album page
+    { album_id: locAlbum ? locAlbum.id : '-' },
+  )
   useEffect(() => setAlbumRows(null), [locAlbum, locLang])
   const loadAlbum = async () => {
     setAlbumBusy(true)
