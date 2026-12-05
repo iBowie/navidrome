@@ -88,6 +88,7 @@ const LibraryData = () => {
   const [linkKind, setLinkKind] = useState('version')
   const [linkLabel, setLinkLabel] = useState('')
   const [linkMerge, setLinkMerge] = useState(false)
+  const [linkCrossfade, setLinkCrossfade] = useState(false)
   const [context, setContext] = useState([]) // [{id, name, kind: 'playlist'|'album'}]
   useEffect(() => {
     setLinks(null)
@@ -108,11 +109,13 @@ const LibraryData = () => {
         label: linkLabel.trim() || undefined,
         context: context.map((c) => c.id),
         merge: linkMerge || undefined,
+        crossfade: linkCrossfade || undefined,
       },
     ])
     setTarget(null)
     setLinkLabel('')
     setLinkMerge(false)
+    setLinkCrossfade(false)
     setContext([])
   }
   const saveLinks = async () => {
@@ -247,7 +250,7 @@ const LibraryData = () => {
                 {links.map((l, i) => (
                   <Chip
                     key={i}
-                    label={`→ ${l.b}${l.label ? ' · ' + l.label : ' · ' + l.kind}${l.context?.length ? ' · scoped' : ''}${l.merge ? ' · merged' : ''}`}
+                    label={`→ ${l.b}${l.label ? ' · ' + l.label : ' · ' + l.kind}${l.context?.length ? ' · scoped' : ''}${l.merge ? ' · merged' : ''}${l.crossfade ? ' · crossfade' : ''}`}
                     onDelete={() => setLinks(links.filter((_, n) => n !== i))}
                   />
                 ))}
@@ -265,6 +268,10 @@ const LibraryData = () => {
               </TextField>
               <TextField className={classes.field} label="Label (optional)" value={linkLabel} onChange={(e) => setLinkLabel(e.target.value)} />
               <FormControlLabel control={<Checkbox checked={linkMerge} onChange={(e) => setLinkMerge(e.target.checked)} />} label="Merge into one line" />
+              <FormControlLabel
+                control={<Checkbox checked={linkCrossfade} onChange={(e) => setLinkCrossfade(e.target.checked)} />}
+                label="Can crossfade (switch mid-playback, keeping the position)"
+              />
             </div>
             <div className={classes.row}>
               <EntityPicker
