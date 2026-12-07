@@ -317,6 +317,7 @@
         "title": "Remap missing file",
         "missing_path": "Missing file",
         "select_target": "New file",
+        "suggestions": "Suggested matches",
         "warning": "The missing file's history (play counts, ratings, playlist entries) will be moved to the selected file.",
         "submit": "Remap"
       }
