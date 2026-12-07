@@ -194,6 +194,7 @@ func (api *Router) addMissingFilesRoute(r chi.Router) {
 	r.Route("/missing", func(r chi.Router) {
 		rx(r, "/", newMissingRepository(api.ds), false)
 		r.Delete("/", deleteMissingFiles(api.maintenance))
+		r.With(adminOnlyMiddleware).Post("/{id}/remap", remapMissingFile(api.maintenance))
 	})
 }
 

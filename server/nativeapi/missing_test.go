@@ -19,6 +19,8 @@ import (
 var _ = Describe("Missing Files Endpoint", func() {
 	var router http.Handler
 	var token string
+	var adminToken string
+	var ds model.DataStore
 
 	BeforeEach(func() {
 		conf.Update(func(c *conf.Options) {
@@ -27,15 +29,19 @@ var _ = Describe("Missing Files Endpoint", func() {
 		})
 
 		ctx := GinkgoT().Context()
-		ds := persistence.New(db.Db())
+		ds = persistence.New(db.Db())
 		auth.Init(ctx, ds)
 
 		user := model.User{ID: "user-1", UserName: "user", NewPassword: "pass"}
-		putUsers(ctx, ds, &user)
+		admin := model.User{ID: "admin-1", UserName: "admin", NewPassword: "pass", IsAdmin: true}
+		putUsers(ctx, ds, &user, &admin)
 		Expect(ds.MediaFile().Put(ctx, &model.MediaFile{ID: "missing-1", LibraryID: 1, Path: "gone.mp3", Title: "Gone", Missing: true})).To(Succeed())
+		Expect(ds.MediaFile().Put(ctx, &model.MediaFile{ID: "missing-2", LibraryID: 1, Path: "gone2.mp3", Title: "Gone 2", Missing: true})).To(Succeed())
 		Expect(ds.MediaFile().Put(ctx, &model.MediaFile{ID: "present-1", LibraryID: 1, Path: "here.mp3", Title: "Here"})).To(Succeed())
 		var err error
 		token, err = auth.CreateToken(&user)
+		Expect(err).ToNot(HaveOccurred())
+		adminToken, err = auth.CreateToken(&admin)
 		Expect(err).ToNot(HaveOccurred())
 
 		router = server.JWTVerifier(newTestRouter(ds, nil, nil, nil))
@@ -51,4 +57,45 @@ var _ = Describe("Missing Files Endpoint", func() {
 		Entry("returns 404 for a file that is not missing", "present-1", http.StatusNotFound),
 		Entry("returns 404 for an unknown id", "unknown", http.StatusNotFound),
 	)
+
+	Describe("POST /missing/{id}/remap", func() {
+		remap := func(tk, id, body string) *httptest.ResponseRecorder {
+			w := httptest.NewRecorder()
+			router.ServeHTTP(w, createAuthenticatedRequest(http.MethodPost, "/missing/"+id+"/remap", bytes.NewBufferString(body), tk))
+			return w
+		}
+
+		It("moves the missing file's identity onto the target", func() {
+			w := remap(adminToken, "missing-1", `{"targetId":"present-1"}`)
+			Expect(w.Code).To(Equal(http.StatusOK), w.Body.String())
+
+			ctx := GinkgoT().Context()
+			remapped, err := ds.MediaFile().Get(ctx, "missing-1")
+			Expect(err).ToNot(HaveOccurred())
+			Expect(remapped.Missing).To(BeFalse())
+			Expect(remapped.Path).To(Equal("here.mp3"))
+			Expect(remapped.Title).To(Equal("Here"))
+
+			_, err = ds.MediaFile().Get(ctx, "present-1")
+			Expect(err).To(MatchError(model.ErrNotFound))
+		})
+
+		DescribeTable("rejects invalid remaps",
+			func(id, body string, status int) {
+				w := remap(adminToken, id, body)
+				Expect(w.Code).To(Equal(status), w.Body.String())
+			},
+			Entry("source and target are the same file", "missing-1", `{"targetId":"missing-1"}`, http.StatusBadRequest),
+			Entry("source is not missing", "present-1", `{"targetId":"missing-1"}`, http.StatusBadRequest),
+			Entry("target is itself missing", "missing-1", `{"targetId":"missing-2"}`, http.StatusBadRequest),
+			Entry("target does not exist", "missing-1", `{"targetId":"unknown"}`, http.StatusNotFound),
+			Entry("source does not exist", "unknown", `{"targetId":"present-1"}`, http.StatusNotFound),
+			Entry("no targetId in the body", "missing-1", `{}`, http.StatusBadRequest),
+		)
+
+		It("rejects non-admin users", func() {
+			w := remap(token, "missing-1", `{"targetId":"present-1"}`)
+			Expect(w.Code).To(Equal(http.StatusForbidden), w.Body.String())
+		})
+	})
 })

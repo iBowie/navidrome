@@ -306,10 +306,19 @@
       },
       "actions": {
         "remove": "Remove",
-        "remove_all": "Remove All"
+        "remove_all": "Remove All",
+        "remap": "Remap…"
       },
       "notifications": {
-        "removed": "Missing file(s) removed"
+        "removed": "Missing file(s) removed",
+        "remapped": "Missing file remapped"
+      },
+      "remap": {
+        "title": "Remap missing file",
+        "missing_path": "Missing file",
+        "select_target": "New file",
+        "warning": "The missing file's history (play counts, ratings, playlist entries) will be moved to the selected file.",
+        "submit": "Remap"
       }
     },
     "library": {

@@ -17,6 +17,7 @@ import {
 } from 'react-admin'
 import jsonExport from 'jsonexport/dist'
 import DeleteMissingFilesButton from './DeleteMissingFilesButton.jsx'
+import RemapMissingFileButton from './RemapMissingFileButton.jsx'
 import MissingListActions from './MissingListActions.jsx'
 import React from 'react'
 
@@ -78,6 +79,7 @@ const MissingFilesList = (props) => {
         <TextField source={'path'} />
         <SizeField source={'size'} />
         <DateField source={'updatedAt'} showTime />
+        <RemapMissingFileButton />
       </Datagrid>
     </List>
   )

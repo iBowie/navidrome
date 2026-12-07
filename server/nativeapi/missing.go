@@ -2,11 +2,13 @@ package nativeapi
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"maps"
 	"net/http"
 
 	"github.com/deluan/rest"
+	"github.com/go-chi/chi/v5"
 	"github.com/navidrome/navidrome/core"
 	"github.com/navidrome/navidrome/log"
 	"github.com/navidrome/navidrome/model"
@@ -77,5 +79,39 @@ func deleteMissingFiles(maintenance core.Maintenance) http.HandlerFunc {
 		}
 
 		writeDeleteManyResponse(w, r, ids)
+	}
+}
+
+func remapMissingFile(maintenance core.Maintenance) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ctx := r.Context()
+		id := chi.URLParam(r, "id")
+
+		var payload struct {
+			TargetID string `json:"targetId"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&payload); err != nil || payload.TargetID == "" {
+			http.Error(w, "invalid request: targetId is required", http.StatusBadRequest)
+			return
+		}
+
+		err := maintenance.RemapMissingFile(ctx, id, payload.TargetID)
+		switch {
+		case err == nil:
+		case errors.Is(err, model.ErrNotFound):
+			http.Error(w, "not found", http.StatusNotFound)
+			return
+		case errors.Is(err, core.ErrNotMissing), errors.Is(err, core.ErrTargetMissing), errors.Is(err, core.ErrSameFile):
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		default:
+			log.Error(ctx, "Error remapping missing file", "missingId", id, "targetId", payload.TargetID, err)
+			http.Error(w, "failed to remap missing file", http.StatusInternalServerError)
+			return
+		}
+
+		if err := rest.RespondWithJSON(w, http.StatusOK, map[string]string{"id": id}); err != nil {
+			log.Error(ctx, "Error writing response", "id", id, err)
+		}
 	}
 }

@@ -26,7 +26,15 @@ const KIND_SEARCH_FILTER = {
 }
 
 /** A search-as-you-type picker over a react-admin resource; onPick receives the entity (or null). */
-export const EntityPicker = ({ resource, label, value, onPick, excludeId }) => {
+export const EntityPicker = ({
+  resource,
+  label,
+  value,
+  onPick,
+  excludeId,
+  filter: baseFilter,
+  getSecondary,
+}) => {
   const [search, setSearch] = useState(
     value ? (value[KIND_NAME_FIELD[resource]] ?? '') : '',
   )
@@ -40,8 +48,11 @@ export const EntityPicker = ({ resource, label, value, onPick, excludeId }) => {
     return () => clearTimeout(t)
   }, [search])
   const filter = useMemo(
-    () => (query ? { [KIND_SEARCH_FILTER[resource]]: query } : {}),
-    [query, resource],
+    () => ({
+      ...baseFilter,
+      ...(query ? { [KIND_SEARCH_FILTER[resource]]: query } : {}),
+    }),
+    [query, resource, baseFilter],
   )
   const { ids, data } = useGetList(
     resource,
@@ -103,7 +114,9 @@ export const EntityPicker = ({ resource, label, value, onPick, excludeId }) => {
               >
                 <ListItemText
                   primary={e[KIND_NAME_FIELD[resource]] || e.id}
-                  secondary={e.artist || e.album || e.id}
+                  secondary={
+                    getSecondary ? getSecondary(e) : e.artist || e.album || e.id
+                  }
                 />
               </ListItem>
             ))}

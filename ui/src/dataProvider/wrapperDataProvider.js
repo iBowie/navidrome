@@ -269,6 +269,11 @@ const wrapperDataProvider = {
     fetchData(`${REST_URL}/listenbrainz/link`, { method: 'DELETE' }),
   rescanPlugins: () =>
     fetchData(`${REST_URL}/plugin/rescan`, { method: 'POST' }),
+  remapMissingFile: (id, targetId) =>
+    fetchData(`${REST_URL}/missing/${id}/remap`, {
+      method: 'POST',
+      body: JSON.stringify({ targetId }),
+    }),
 }
 
 export default wrapperDataProvider
