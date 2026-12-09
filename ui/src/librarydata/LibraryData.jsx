@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
-import { Title, useGetList } from 'react-admin'
+import { Title, useGetList, useGetMany } from 'react-admin'
 import {
   Button,
   Card,
@@ -8,13 +8,9 @@ import {
   Checkbox,
   Chip,
   Divider,
-  FormControlLabel,
-  List,
-  ListItem,
-  ListItemText,
+  IconButton,
   makeStyles,
   MenuItem,
-  Paper,
   Table,
   TableBody,
   TableCell,
@@ -22,7 +18,10 @@ import {
   TableRow,
   TextField,
 } from '@material-ui/core'
+import DeleteIcon from '@material-ui/icons/Delete'
+import WarningIcon from '@material-ui/icons/Warning'
 import httpClient from '../dataProvider/httpClient'
+import { lengthMismatch, linkWarnings } from './checks'
 import { EntityPicker } from './EntityPicker'
 import { KIND_NAME_FIELD } from './fields'
 
@@ -48,6 +47,96 @@ const LINK_KIND_HELP = {
   alternate: 'a different recording standing in the same spot (a remake, a battle track over the same theme)',
   counterpart: 'the replacement for a sensitive song (the DMCA-safe version) — usually scoped and merged',
 }
+const byId = (records) => Object.fromEntries((records || []).map((r) => [r.id, r]))
+
+// The table is the editor: rows edit in place, and picking a song in the last row adds a link.
+// Links arrive from the server with raw ids; resolve them so the table shows names.
+export const LinksTable = ({ links, sourceId, sourceDuration, onAdd, onChange, onDelete }) => {
+  const songIds = useMemo(() => [...new Set(links.map((l) => l.b))], [links])
+  const contextIds = useMemo(() => [...new Set(links.flatMap((l) => l.context || []))], [links])
+  const { data: songs } = useGetMany('song', songIds)
+  const { data: playlists } = useGetMany('playlist', contextIds)
+  const { data: albums } = useGetMany('album', contextIds)
+  const songById = useMemo(() => byId(songs), [songs])
+  const contextById = useMemo(() => ({ ...byId(playlists), ...byId(albums) }), [playlists, albums])
+  return (
+    <Table size="small" style={{ marginTop: 8 }}>
+      <TableHead>
+        <TableRow>
+          <TableCell>Linked song</TableCell>
+          <TableCell style={{ minWidth: 130 }}>Kind</TableCell>
+          <TableCell>Label</TableCell>
+          <TableCell>Back label</TableCell>
+          <TableCell>Scope</TableCell>
+          <TableCell>Merge</TableCell>
+          <TableCell>Crossfade</TableCell>
+          <TableCell />
+        </TableRow>
+      </TableHead>
+      <TableBody>
+        {links.map((l, i) => {
+          const song = songById[l.b]
+          const mismatch = lengthMismatch(sourceDuration, song?.duration, l.crossfade)
+          return (
+            <TableRow key={i}>
+              <TableCell>
+                {song ? (
+                  <>
+                    {song.title}
+                    <br />
+                    <span style={{ opacity: 0.6 }}>{song.artist}</span>
+                  </>
+                ) : (
+                  l.b
+                )}
+              </TableCell>
+              <TableCell>
+                <TextField select value={l.kind} onChange={(e) => onChange(i, { kind: e.target.value })} inputProps={{ title: LINK_KIND_HELP[l.kind] }}>
+                  {LINK_KINDS.map((k) => (
+                    <MenuItem key={k} value={k}>
+                      {k}
+                    </MenuItem>
+                  ))}
+                </TextField>
+              </TableCell>
+              <TableCell>
+                <TextField fullWidth value={l.label || ''} onChange={(e) => onChange(i, { label: e.target.value || undefined })} />
+              </TableCell>
+              <TableCell>
+                <TextField fullWidth value={l.reverseLabel || ''} onChange={(e) => onChange(i, { reverseLabel: e.target.value || undefined })} />
+              </TableCell>
+              <TableCell>
+                {l.context?.length ? l.context.map((id) => contextById[id]?.name || id).join(', ') : 'everywhere'}
+              </TableCell>
+              <TableCell>
+                <Checkbox checked={!!l.merge} onChange={(e) => onChange(i, { merge: e.target.checked || undefined })} />
+              </TableCell>
+              <TableCell>
+                <Checkbox checked={!!l.crossfade} onChange={(e) => onChange(i, { crossfade: e.target.checked || undefined })} />
+                {mismatch && (
+                  <span title={`the songs differ in length by ${mismatch}s (over 3s) — switching mid-playback will jump`}>
+                    <WarningIcon fontSize="small" style={{ color: 'darkorange', verticalAlign: 'middle' }} />
+                  </span>
+                )}
+              </TableCell>
+              <TableCell>
+                <IconButton size="small" aria-label="delete link" onClick={() => onDelete(i)}>
+                  <DeleteIcon fontSize="small" />
+                </IconButton>
+              </TableCell>
+            </TableRow>
+          )
+        })}
+        <TableRow>
+          <TableCell colSpan={8}>
+            <EntityPicker resource="song" label="Link to song…" value={null} onPick={onAdd} excludeId={sourceId} />
+          </TableCell>
+        </TableRow>
+      </TableBody>
+    </Table>
+  )
+}
+
 const Section = ({ title, children }) => {
   const classes = useStyles()
   return (
@@ -61,7 +150,7 @@ const Section = ({ title, children }) => {
 const LibraryData = () => {
   const classes = useStyles()
   const [notice, setNotice] = useState(null)
-  const notify = (text, isError) => setNotice({ text, isError })
+  const notify = (text, kind = 'info') => setNotice({ text, kind })
 
   const get = useCallback(async (url) => (await httpClient(url)).json, [])
   const put = useCallback(async (url, body) => {
@@ -82,56 +171,36 @@ const LibraryData = () => {
       await put('/api/librarydata/types', t)
       notify(`Type ${typeValue.trim() ? 'set' : 'cleared'}`)
     } catch (e) {
-      notify('Could not save the type: ' + e.message, true)
+      notify('Could not save the type: ' + e.message, 'error')
     }
   }
 
   // ── Links: pick the source song, manage its links.
   const [source, setSource] = useState(null)
   const [links, setLinks] = useState(null) // null = not loaded yet
-  const [target, setTarget] = useState(null)
-  const [linkKind, setLinkKind] = useState('version')
-  const [linkLabel, setLinkLabel] = useState('')
-  const [linkReverseLabel, setLinkReverseLabel] = useState('')
-  const [linkMerge, setLinkMerge] = useState(false)
-  const [linkCrossfade, setLinkCrossfade] = useState(false)
-  const [context, setContext] = useState([]) // [{id, name, kind: 'playlist'|'album'}]
+  const [context, setContext] = useState([]) // [{id, name, kind: 'playlist'|'album'}] — scope for the next added link
   useEffect(() => {
     setLinks(null)
     setContext([])
     if (!source) return
     get('/api/librarydata/links?ids=' + encodeURIComponent(source.id))
       .then((r) => setLinks(r.links[source.id] || []))
-      .catch((e) => notify('Could not load links: ' + e.message, true))
+      .catch((e) => notify('Could not load links: ' + e.message, 'error'))
   }, [source, get])
-  const addLink = () => {
+  const addLink = (target) => {
     if (!target) return
-    setLinks([
-      ...(links || []),
-      {
-        a: source.id,
-        b: target.id,
-        kind: linkKind,
-        label: linkLabel.trim() || undefined,
-        reverseLabel: linkReverseLabel.trim() || undefined,
-        context: context.map((c) => c.id),
-        merge: linkMerge || undefined,
-        crossfade: linkCrossfade || undefined,
-      },
-    ])
-    setTarget(null)
-    setLinkLabel('')
-    setLinkReverseLabel('')
-    setLinkMerge(false)
-    setLinkCrossfade(false)
+    const warnings = linkWarnings(links, target)
+    setLinks([...(links || []), { a: source.id, b: target.id, kind: 'version', context: context.map((c) => c.id) }])
     setContext([])
+    if (warnings.length) notify('Heads up: ' + warnings.join('; '), 'warning')
   }
+  const updateLink = (i, patch) => setLinks(links.map((l, n) => (n === i ? { ...l, ...patch } : l)))
   const saveLinks = async () => {
     try {
       await put('/api/librarydata/links', { id: source.id, links: links || [] })
       notify('Links saved')
     } catch (e) {
-      notify('Could not save links: ' + e.message, true)
+      notify('Could not save links: ' + e.message, 'error')
     }
   }
 
@@ -147,7 +216,7 @@ const LibraryData = () => {
       )
       setValues(r.values || {})
     } catch (e) {
-      notify('Could not load: ' + e.message, true)
+      notify('Could not load: ' + e.message, 'error')
     }
   }
   const saveLocalization = async () => {
@@ -160,7 +229,7 @@ const LibraryData = () => {
       })
       notify('Localized tags saved')
     } catch (e) {
-      notify('Could not save: ' + e.message, true)
+      notify('Could not save: ' + e.message, 'error')
     }
   }
 
@@ -191,7 +260,7 @@ const LibraryData = () => {
         .sort((a, b) => (a.discNumber || 1) - (b.discNumber || 1) || (a.track || 0) - (b.track || 0))
       setAlbumRows(songs.map((song) => ({ song, values: { ...(overrides[song.id] || {}) } })))
     } catch (e) {
-      notify('Could not load: ' + e.message, true)
+      notify('Could not load: ' + e.message, 'error')
     } finally {
       setAlbumBusy(false)
     }
@@ -211,7 +280,7 @@ const LibraryData = () => {
       }
       notify(`Localized tags saved for ${albumRows.length} ${albumRows.length === 1 ? 'song' : 'songs'}`)
     } catch (e) {
-      notify('Could not save: ' + e.message, true)
+      notify('Could not save: ' + e.message, 'error')
     } finally {
       setAlbumBusy(false)
     }
@@ -253,53 +322,14 @@ const LibraryData = () => {
         </div>
         {source && links !== null && (
           <>
-            {links.length > 0 && (
-              <div className={classes.chips}>
-                {links.map((l, i) => (
-                  <Chip
-                    key={i}
-                    label={`→ ${l.b}${l.label ? ' · ' + l.label : ' · ' + l.kind}${l.reverseLabel ? ' · back: ' + l.reverseLabel : ''}${l.context?.length ? ' · scoped' : ''}${l.merge ? ' · merged' : ''}${l.crossfade ? ' · crossfade' : ''}`}
-                    onDelete={() => setLinks(links.filter((_, n) => n !== i))}
-                  />
-                ))}
-              </div>
-            )}
-            <Divider style={{ margin: '12px 0' }} />
-            <div className={classes.row}>
-              <EntityPicker resource="song" label="Link to song" value={target} onPick={setTarget} excludeId={source.id} />
-              <TextField
-                select
-                label="Kind"
-                value={linkKind}
-                onChange={(e) => setLinkKind(e.target.value)}
-                style={{ minWidth: 140 }}
-                helperText={LINK_KIND_HELP[linkKind]}
-              >
-                {LINK_KINDS.map((k) => (
-                  <MenuItem key={k} value={k}>
-                    {k}
-                  </MenuItem>
-                ))}
-              </TextField>
-              <TextField
-                className={classes.field}
-                label="Label for the linked song (optional)"
-                value={linkLabel}
-                onChange={(e) => setLinkLabel(e.target.value)}
-              />
-              <TextField
-                className={classes.field}
-                label="Label back on this song (optional)"
-                value={linkReverseLabel}
-                onChange={(e) => setLinkReverseLabel(e.target.value)}
-                helperText="empty = reuse the first label"
-              />
-              <FormControlLabel control={<Checkbox checked={linkMerge} onChange={(e) => setLinkMerge(e.target.checked)} />} label="Merge into one line" />
-              <FormControlLabel
-                control={<Checkbox checked={linkCrossfade} onChange={(e) => setLinkCrossfade(e.target.checked)} />}
-                label="Can crossfade (switch mid-playback, keeping the position)"
-              />
-            </div>
+            <LinksTable
+              links={links}
+              sourceId={source.id}
+              sourceDuration={source.duration}
+              onAdd={addLink}
+              onChange={updateLink}
+              onDelete={(i) => setLinks(links.filter((_, n) => n !== i))}
+            />
             <div className={classes.row}>
               <EntityPicker
                 resource="playlist"
@@ -321,10 +351,8 @@ const LibraryData = () => {
                 ))}
               </div>
             )}
-            <Button disabled={!target} onClick={addLink} style={{ marginTop: 8 }}>
-              Add link
-            </Button>
-            <Button variant="contained" color="primary" disabled={links === null} onClick={saveLinks} style={{ marginTop: 8, marginLeft: 8 }}>
+            <div style={{ opacity: 0.6, marginTop: 4 }}>Scope applies to the next link you add; an unscoped link plays everywhere.</div>
+            <Button variant="contained" color="primary" disabled={links === null} onClick={saveLinks} style={{ marginTop: 8 }}>
               Save
             </Button>
           </>
@@ -422,7 +450,10 @@ const LibraryData = () => {
       {notice && (
         <>
           <Divider />
-          <p className={classes.message} style={{ color: notice.isError ? 'red' : 'inherit' }}>
+          <p
+            className={classes.message}
+            style={{ color: notice.kind === 'error' ? 'red' : notice.kind === 'warning' ? 'darkorange' : 'inherit' }}
+          >
             {notice.text}
           </p>
         </>
