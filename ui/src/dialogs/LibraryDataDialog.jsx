@@ -16,6 +16,14 @@ import { closeLibraryDataDialog } from '../actions'
 import { EntityPicker } from '../librarydata/EntityPicker'
 
 const LINK_KINDS = ['version', 'alternate', 'counterpart']
+const LINK_KIND_HELP = {
+  version:
+    'the same song again (a remaster, an edit) — the timelines line up, so it can crossfade',
+  alternate:
+    'a different recording standing in the same spot (a remake, a battle track over the same theme)',
+  counterpart:
+    'the replacement for a sensitive song (the DMCA-safe version) — usually scoped and merged',
+}
 const TYPE_SUGGESTIONS = [
   'compilation',
   'soundtrack',
@@ -47,7 +55,9 @@ const LinkView = ({ payload, onClose }) => {
   const [target, setTarget] = useState(null)
   const [kind, setKind] = useState('version')
   const [label, setLabel] = useState('')
+  const [reverseLabel, setReverseLabel] = useState('')
   const [merge, setMerge] = useState(false)
+  const [crossfade, setCrossfade] = useState(false)
   const [error, setError] = useState('')
   const scope = payload.scope // {id, kind: 'album'|'playlist', name} | undefined
 
@@ -62,8 +72,10 @@ const LinkView = ({ payload, onClose }) => {
         b: target.id,
         kind,
         label: label.trim() || undefined,
+        reverseLabel: reverseLabel.trim() || undefined,
         context: scope ? [scope.id] : undefined,
         merge: merge || undefined,
+        crossfade: crossfade || undefined,
       })
       await put('/api/librarydata/links', { id: source.id, links })
       onClose()
@@ -94,6 +106,7 @@ const LinkView = ({ payload, onClose }) => {
             value={kind}
             onChange={(e) => setKind(e.target.value)}
             style={{ minWidth: 140 }}
+            helperText={LINK_KIND_HELP[kind]}
           >
             {LINK_KINDS.map((k) => (
               <MenuItem key={k} value={k}>
@@ -102,15 +115,30 @@ const LinkView = ({ payload, onClose }) => {
             ))}
           </TextField>
           <TextField
-            label="Label (optional)"
+            label="Label for the linked song (optional)"
             value={label}
             onChange={(e) => setLabel(e.target.value)}
+          />
+          <TextField
+            label="Label back on this song (optional)"
+            value={reverseLabel}
+            onChange={(e) => setReverseLabel(e.target.value)}
+            helperText="empty = reuse the first label"
           />
           <FormControlLabel
             control={
               <Checkbox checked={merge} onChange={(e) => setMerge(e.target.checked)} />
             }
             label="Merge into one line"
+          />
+          <FormControlLabel
+            control={
+              <Checkbox
+                checked={crossfade}
+                onChange={(e) => setCrossfade(e.target.checked)}
+              />
+            }
+            label="Can crossfade (switch mid-playback, keeping the position)"
           />
         </div>
         {scope && (

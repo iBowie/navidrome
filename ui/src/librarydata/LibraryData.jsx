@@ -43,6 +43,11 @@ const KIND_FIELDS = {
 const KIND_RESOURCE = { songs: 'song', albums: 'album', artists: 'artist' }
 const TYPE_SUGGESTIONS = ['compilation', 'soundtrack', 'single', 'ep', 'live', 'remix', 'bootleg']
 const LINK_KINDS = ['version', 'alternate', 'counterpart']
+const LINK_KIND_HELP = {
+  version: 'the same song again (a remaster, an edit) — the timelines line up, so it can crossfade',
+  alternate: 'a different recording standing in the same spot (a remake, a battle track over the same theme)',
+  counterpart: 'the replacement for a sensitive song (the DMCA-safe version) — usually scoped and merged',
+}
 const Section = ({ title, children }) => {
   const classes = useStyles()
   return (
@@ -87,6 +92,7 @@ const LibraryData = () => {
   const [target, setTarget] = useState(null)
   const [linkKind, setLinkKind] = useState('version')
   const [linkLabel, setLinkLabel] = useState('')
+  const [linkReverseLabel, setLinkReverseLabel] = useState('')
   const [linkMerge, setLinkMerge] = useState(false)
   const [linkCrossfade, setLinkCrossfade] = useState(false)
   const [context, setContext] = useState([]) // [{id, name, kind: 'playlist'|'album'}]
@@ -107,6 +113,7 @@ const LibraryData = () => {
         b: target.id,
         kind: linkKind,
         label: linkLabel.trim() || undefined,
+        reverseLabel: linkReverseLabel.trim() || undefined,
         context: context.map((c) => c.id),
         merge: linkMerge || undefined,
         crossfade: linkCrossfade || undefined,
@@ -114,6 +121,7 @@ const LibraryData = () => {
     ])
     setTarget(null)
     setLinkLabel('')
+    setLinkReverseLabel('')
     setLinkMerge(false)
     setLinkCrossfade(false)
     setContext([])
@@ -250,7 +258,7 @@ const LibraryData = () => {
                 {links.map((l, i) => (
                   <Chip
                     key={i}
-                    label={`→ ${l.b}${l.label ? ' · ' + l.label : ' · ' + l.kind}${l.context?.length ? ' · scoped' : ''}${l.merge ? ' · merged' : ''}${l.crossfade ? ' · crossfade' : ''}`}
+                    label={`→ ${l.b}${l.label ? ' · ' + l.label : ' · ' + l.kind}${l.reverseLabel ? ' · back: ' + l.reverseLabel : ''}${l.context?.length ? ' · scoped' : ''}${l.merge ? ' · merged' : ''}${l.crossfade ? ' · crossfade' : ''}`}
                     onDelete={() => setLinks(links.filter((_, n) => n !== i))}
                   />
                 ))}
@@ -259,14 +267,33 @@ const LibraryData = () => {
             <Divider style={{ margin: '12px 0' }} />
             <div className={classes.row}>
               <EntityPicker resource="song" label="Link to song" value={target} onPick={setTarget} excludeId={source.id} />
-              <TextField select label="Kind" value={linkKind} onChange={(e) => setLinkKind(e.target.value)} style={{ minWidth: 140 }}>
+              <TextField
+                select
+                label="Kind"
+                value={linkKind}
+                onChange={(e) => setLinkKind(e.target.value)}
+                style={{ minWidth: 140 }}
+                helperText={LINK_KIND_HELP[linkKind]}
+              >
                 {LINK_KINDS.map((k) => (
                   <MenuItem key={k} value={k}>
                     {k}
                   </MenuItem>
                 ))}
               </TextField>
-              <TextField className={classes.field} label="Label (optional)" value={linkLabel} onChange={(e) => setLinkLabel(e.target.value)} />
+              <TextField
+                className={classes.field}
+                label="Label for the linked song (optional)"
+                value={linkLabel}
+                onChange={(e) => setLinkLabel(e.target.value)}
+              />
+              <TextField
+                className={classes.field}
+                label="Label back on this song (optional)"
+                value={linkReverseLabel}
+                onChange={(e) => setLinkReverseLabel(e.target.value)}
+                helperText="empty = reuse the first label"
+              />
               <FormControlLabel control={<Checkbox checked={linkMerge} onChange={(e) => setLinkMerge(e.target.checked)} />} label="Merge into one line" />
               <FormControlLabel
                 control={<Checkbox checked={linkCrossfade} onChange={(e) => setLinkCrossfade(e.target.checked)} />}
