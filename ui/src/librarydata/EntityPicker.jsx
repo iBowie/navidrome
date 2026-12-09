@@ -10,6 +10,8 @@ import {
   TextField,
 } from '@material-ui/core'
 
+import { formatDuration } from '../utils/formatters'
+
 const KIND_SORT = {
   song: { field: 'title', order: 'ASC' },
   album: { field: 'name', order: 'ASC' },
@@ -23,6 +25,18 @@ const KIND_SEARCH_FILTER = {
   album: 'name',
   artist: 'name',
   playlist: 'q',
+}
+
+/** Secondary line per resource; for songs: artist — album — duration. */
+const defaultSecondary = (resource, e) => {
+  if (resource === 'song') {
+    return (
+      [e.artist, e.album, e.duration ? formatDuration(e.duration) : null]
+        .filter(Boolean)
+        .join(' — ') || e.id
+    )
+  }
+  return e.artist || e.album || e.id
 }
 
 /** A search-as-you-type picker over a react-admin resource; onPick receives the entity (or null). */
@@ -115,7 +129,9 @@ export const EntityPicker = ({
                 <ListItemText
                   primary={e[KIND_NAME_FIELD[resource]] || e.id}
                   secondary={
-                    getSecondary ? getSecondary(e) : e.artist || e.album || e.id
+                    getSecondary
+                      ? getSecondary(e)
+                      : defaultSecondary(resource, e)
                   }
                 />
               </ListItem>

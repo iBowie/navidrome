@@ -50,9 +50,14 @@ const LINK_KIND_HELP = {
 const byId = (records) => Object.fromEntries((records || []).map((r) => [r.id, r]))
 
 // The table is the editor: rows edit in place, and picking a song in the last row adds a link.
-// Links arrive from the server with raw ids; resolve them so the table shows names.
+// Links arrive from the server with raw ids; resolve them so the table shows names. A link can
+// list this song as b (it was authored from the other side); then the linked song is a, and the
+// label/back-label columns swap — label badges b, reverseLabel badges a.
 export const LinksTable = ({ links, sourceId, sourceDuration, onAdd, onChange, onDelete }) => {
-  const songIds = useMemo(() => [...new Set(links.map((l) => l.b))], [links])
+  const songIds = useMemo(
+    () => [...new Set(links.map((l) => (l.a === sourceId ? l.b : l.a)))],
+    [links, sourceId],
+  )
   const contextIds = useMemo(() => [...new Set(links.flatMap((l) => l.context || []))], [links])
   const { data: songs } = useGetMany('song', songIds)
   const { data: playlists } = useGetMany('playlist', contextIds)
@@ -75,8 +80,12 @@ export const LinksTable = ({ links, sourceId, sourceDuration, onAdd, onChange, o
       </TableHead>
       <TableBody>
         {links.map((l, i) => {
-          const song = songById[l.b]
+          const reversed = l.a !== sourceId
+          const otherId = reversed ? l.a : l.b
+          const song = songById[otherId]
           const mismatch = lengthMismatch(sourceDuration, song?.duration, l.crossfade)
+          const labelField = reversed ? 'reverseLabel' : 'label'
+          const backField = reversed ? 'label' : 'reverseLabel'
           return (
             <TableRow key={i}>
               <TableCell>
@@ -87,7 +96,7 @@ export const LinksTable = ({ links, sourceId, sourceDuration, onAdd, onChange, o
                     <span style={{ opacity: 0.6 }}>{song.artist}</span>
                   </>
                 ) : (
-                  l.b
+                  otherId
                 )}
               </TableCell>
               <TableCell>
@@ -100,10 +109,18 @@ export const LinksTable = ({ links, sourceId, sourceDuration, onAdd, onChange, o
                 </TextField>
               </TableCell>
               <TableCell>
-                <TextField fullWidth value={l.label || ''} onChange={(e) => onChange(i, { label: e.target.value || undefined })} />
+                <TextField
+                  fullWidth
+                  value={l[labelField] || ''}
+                  onChange={(e) => onChange(i, { [labelField]: e.target.value || undefined })}
+                />
               </TableCell>
               <TableCell>
-                <TextField fullWidth value={l.reverseLabel || ''} onChange={(e) => onChange(i, { reverseLabel: e.target.value || undefined })} />
+                <TextField
+                  fullWidth
+                  value={l[backField] || ''}
+                  onChange={(e) => onChange(i, { [backField]: e.target.value || undefined })}
+                />
               </TableCell>
               <TableCell>
                 {l.context?.length ? l.context.map((id) => contextById[id]?.name || id).join(', ') : 'everywhere'}
