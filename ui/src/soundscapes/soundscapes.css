@@ -71,11 +71,24 @@
   margin-bottom: 24px;
 }
 
-.metadata-grid,
-.voice-form__grid {
+.metadata-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
   gap: 18px 20px;
+  align-items: start;
+}
+
+.voice-form__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px 20px;
+  align-items: start;
+}
+
+.voice-form__nested-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
   align-items: start;
 }
 
@@ -227,23 +240,50 @@
   margin-top: 16px;
 }
 
+.optional-field {
+  min-width: 0;
+}
+
+.optional-field__wide {
+  grid-column: 1 / -1;
+}
+
+.optional-field__inherit {
+  margin: 2px 0 0;
+}
+
+.optional-field__inherit .MuiFormControlLabel-label {
+  font-size: 0.8125rem;
+}
+
 .range-field {
-  display: flex;
-  align-items: center;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 4px;
-  min-width: 230px;
+  align-items: end;
+  width: 100%;
+  min-width: 0;
 }
 
 .range-field__inputs {
-  display: flex;
-  align-items: center;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
-  flex: 1;
+  min-width: 0;
 }
 
 .range-field__inputs .MuiTextField-root {
-  min-width: 100px;
   width: 100%;
+  min-width: 0;
+}
+
+.range-field > .MuiFormControlLabel-root {
+  margin-right: 0;
+  white-space: nowrap;
+}
+
+.script-step > .optional-field {
+  flex: 1 1 340px;
 }
 
 .sound-picker {
@@ -327,6 +367,12 @@
   gap: 16px;
 }
 
+@media (max-width: 1200px) {
+  .voice-form__grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 900px) {
   .soundscapes-page {
     padding: 16px;
@@ -358,6 +404,7 @@
 @media (max-width: 600px) {
   .metadata-grid,
   .voice-form__grid,
+  .voice-form__nested-grid,
   .script-scenario__header {
     grid-template-columns: 1fr;
   }

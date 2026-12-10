@@ -17,9 +17,18 @@ describe('soundscape editor model', () => {
     expect(rangeMax([0.2, 0.8])).toBe(0.8)
   })
 
+  it('leaves inheritable settings unset on new voices', () => {
+    for (const kind of ['ambient', 'oneShot', 'script', 'music']) {
+      const voice = newVoice(kind)
+      expect(voice.gain).toBeUndefined()
+      expect(voice.pitch).toBeUndefined()
+      expect(voice.trigger).toBeUndefined()
+      expect(voice.spatial).toBeUndefined()
+    }
+  })
+
   it('omits pan from omni voices at the save and preview boundary', () => {
     const ambient = newVoice('ambient')
-    expect(ambient.spatial).toEqual({ mode: 'omni' })
     const scene = {
       ...emptyScene(),
       voices: [{ ...ambient, spatial: { mode: 'omni', pan: 0 } }],

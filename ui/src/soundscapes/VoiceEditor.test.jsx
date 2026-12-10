@@ -112,4 +112,93 @@ describe('VoiceEditor script rows', () => {
     )
     expect(screen.getByText(/Navidrome song: missing-song/)).toBeTruthy()
   })
+
+  const pool = {
+    id: 'pool-1',
+    name: 'Birds',
+    assets: [],
+    gain: 0.35,
+    pitch: 1.2,
+    trigger: { initialDelaySeconds: 2, intervalSeconds: 30 },
+    spatial: { mode: 'stereo', pan: [-0.8, 0.8] },
+  }
+  const renderVoice = (voice) => {
+    const onChange = vi.fn()
+    render(
+      <VoiceEditor
+        voice={voice}
+        index={0}
+        onChange={onChange}
+        onRemove={vi.fn()}
+        catalog={{ assets: [], pools: [pool] }}
+        onPreview={vi.fn()}
+        errors={{}}
+      />,
+    )
+    return onChange
+  }
+
+  it('removes explicit voice values to inherit pool defaults', () => {
+    const onChange = renderVoice({
+      ...newVoice('oneShot'),
+      sound: { pool: 'pool-1' },
+      gain: 0.25,
+      pitch: 1.1,
+      trigger: { initialDelaySeconds: 1, intervalSeconds: 10 },
+      spatial: { mode: 'stereo', pan: 0.5 },
+    })
+
+    fireEvent.click(screen.getByLabelText('Gain: Use pool default'))
+    expect(onChange.mock.calls[0][1].gain).toBeUndefined()
+    fireEvent.click(screen.getByLabelText('Pitch: Use pool default'))
+    expect(onChange.mock.calls[1][1].pitch).toBeUndefined()
+    fireEvent.click(screen.getByLabelText('Timing: Use pool default'))
+    expect(onChange.mock.calls[2][1].trigger).toBeUndefined()
+    fireEvent.click(screen.getByLabelText('Positioning: Use pool default'))
+    expect(onChange.mock.calls[3][1].spatial).toBeUndefined()
+  })
+
+  it('shows inherited values as read-only and creates overrides on demand', () => {
+    const onChange = renderVoice({
+      ...newVoice('oneShot'),
+      sound: { pool: 'pool-1' },
+    })
+    const gain = screen.getByLabelText('Gain')
+    expect(gain.disabled).toBe(true)
+    expect(gain.value).toBe('0.35')
+
+    fireEvent.click(screen.getByLabelText('Gain: Use pool default'))
+    expect(onChange.mock.calls[0][1].gain).toBe(0.35)
+    fireEvent.click(screen.getByLabelText('Timing: Use pool default'))
+    expect(onChange.mock.calls[1][1].trigger).toEqual(pool.trigger)
+    fireEvent.click(screen.getByLabelText('Positioning: Use pool default'))
+    expect(onChange.mock.calls[2][1].spatial).toEqual(pool.spatial)
+  })
+
+  it('keeps script step overrides unset when using pool defaults', () => {
+    const voice = {
+      ...newVoice('script'),
+      gain: 0.4,
+      scenarios: [
+        {
+          name: 'Calls',
+          weight: 1,
+          steps: [
+            {
+              type: 'play',
+              sound: { pool: 'pool-1' },
+              waitUntilEnded: true,
+            },
+          ],
+        },
+      ],
+    }
+    const onChange = renderVoice(voice)
+    const gain = screen.getByLabelText('Gain override')
+    expect(gain.disabled).toBe(true)
+    expect(gain.value).toBe('0.35')
+
+    fireEvent.click(screen.getByLabelText('Gain override: Use pool default'))
+    expect(onChange.mock.calls[0][1].scenarios[0].steps[0].gain).toBe(0.35)
+  })
 })

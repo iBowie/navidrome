@@ -73,6 +73,7 @@ export const RangeField = ({
   min = 0,
   max,
   step = 0.05,
+  disabled = false,
 }) => {
   const isRange = Array.isArray(value)
   const [random, setRandom] = useState(isRange)
@@ -90,6 +91,7 @@ export const RangeField = ({
           min={min}
           max={max}
           step={step}
+          disabled={disabled}
           onChange={(next) => update(next, random ? maximum : next)}
         />
         {random && (
@@ -99,6 +101,7 @@ export const RangeField = ({
             min={min}
             max={max}
             step={step}
+            disabled={disabled}
             onChange={(next) => update(minimum, next)}
           />
         )}
@@ -107,6 +110,7 @@ export const RangeField = ({
         control={
           <Checkbox
             checked={random}
+            disabled={disabled}
             onChange={(event) => {
               const enabled = event.target.checked
               setRandom(enabled)
@@ -117,6 +121,56 @@ export const RangeField = ({
         label="Range"
       />
     </div>
+  )
+}
+
+export const OptionalSetting = ({
+  label,
+  inherited,
+  onInheritedChange,
+  className = '',
+  children,
+}) => (
+  <div className={`optional-field ${className}`}>
+    {children}
+    <FormControlLabel
+      className="optional-field__inherit"
+      control={
+        <Checkbox
+          checked={inherited}
+          onChange={(event) => onInheritedChange(event.target.checked)}
+        />
+      }
+      label={label}
+    />
+  </div>
+)
+
+export const OptionalRangeField = ({
+  label,
+  value,
+  defaultValue,
+  onChange,
+  inheritLabel = 'Use default',
+  ...props
+}) => {
+  const inherited = value === undefined
+  return (
+    <OptionalSetting
+      label={`${label}: ${inheritLabel}`}
+      inherited={inherited}
+      onInheritedChange={(useDefault) =>
+        onChange(useDefault ? undefined : defaultValue)
+      }
+    >
+      <RangeField
+        {...props}
+        label={label}
+        value={inherited ? defaultValue : value}
+        disabled={inherited}
+        onChange={onChange}
+      />
+    </OptionalSetting>
   )
 }
 

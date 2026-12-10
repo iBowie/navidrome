@@ -16,62 +16,144 @@ import PlayArrowIcon from '@material-ui/icons/PlayArrow'
 import StopIcon from '@material-ui/icons/Stop'
 import { useGetMany } from 'react-admin'
 import { EntityPicker } from '../librarydata/EntityPicker'
-import { NumberField, RangeField, SoundPicker } from './fields'
+import {
+  NumberField,
+  OptionalRangeField,
+  OptionalSetting,
+  RangeField,
+  SoundPicker,
+} from './fields'
 import { moveItem } from './model'
 import './soundscapes.css'
 
-const TriggerFields = ({ voice, update }) => (
-  <>
-    <RangeField
-      label="Initial delay (seconds)"
-      value={voice.trigger?.initialDelaySeconds ?? 0}
-      onChange={(initialDelaySeconds) =>
-        update({ trigger: { ...voice.trigger, initialDelaySeconds } })
-      }
-    />
-    <RangeField
-      label="Interval (seconds)"
-      value={voice.trigger?.intervalSeconds ?? 60}
-      min={0.01}
-      onChange={(intervalSeconds) =>
-        update({ trigger: { ...voice.trigger, intervalSeconds } })
-      }
-    />
-  </>
-)
-
-const SpatialFields = ({ voice, update }) => (
-  <>
-    <TextField
-      select
-      label="Position"
-      value={
-        voice.spatial?.mode || (voice.kind === 'ambient' ? 'omni' : 'stereo')
-      }
-      onChange={(event) =>
-        update({
-          spatial:
-            event.target.value === 'omni'
-              ? { mode: 'omni' }
-              : { mode: 'stereo', pan: voice.spatial?.pan || 0 },
-        })
+const TriggerFields = ({ voice, update, pool }) => {
+  const inherited = voice.trigger === undefined
+  const defaultTrigger = {
+    initialDelaySeconds: pool?.trigger?.initialDelaySeconds ?? 0,
+    intervalSeconds: pool?.trigger?.intervalSeconds ?? 60,
+  }
+  const trigger = voice.trigger || defaultTrigger
+  return (
+    <OptionalSetting
+      className="optional-field__wide"
+      label={`Timing: ${pool?.trigger ? 'Use pool default' : 'Use default'}`}
+      inherited={inherited}
+      onInheritedChange={(useDefault) =>
+        update({ trigger: useDefault ? undefined : defaultTrigger })
       }
     >
-      <MenuItem value="omni">Unmodified stereo / omni</MenuItem>
-      <MenuItem value="stereo">Stereo pan</MenuItem>
-    </TextField>
-    {(voice.spatial?.mode || (voice.kind === 'ambient' ? 'omni' : 'stereo')) ===
-      'stereo' && (
-      <RangeField
-        label="Pan"
+      <div className="voice-form__nested-grid">
+        <RangeField
+          label="Initial delay (seconds)"
+          value={trigger.initialDelaySeconds ?? 0}
+          disabled={inherited}
+          onChange={(initialDelaySeconds) =>
+            update({ trigger: { ...trigger, initialDelaySeconds } })
+          }
+        />
+        <RangeField
+          label="Interval (seconds)"
+          value={trigger.intervalSeconds ?? 60}
+          min={0.01}
+          disabled={inherited}
+          onChange={(intervalSeconds) =>
+            update({ trigger: { ...trigger, intervalSeconds } })
+          }
+        />
+      </div>
+    </OptionalSetting>
+  )
+}
+
+const SpatialFields = ({ voice, update, pool }) => {
+  const inherited = voice.spatial === undefined
+  const defaultSpatial = pool?.spatial || {
+    mode: voice.kind === 'ambient' ? 'omni' : 'stereo',
+    pan: 0,
+  }
+  const spatial = voice.spatial || defaultSpatial
+  const mode = spatial.mode || (voice.kind === 'ambient' ? 'omni' : 'stereo')
+  return (
+    <OptionalSetting
+      className="optional-field__wide"
+      label={`Positioning: ${pool?.spatial ? 'Use pool default' : 'Use default'}`}
+      inherited={inherited}
+      onInheritedChange={(useDefault) =>
+        update({ spatial: useDefault ? undefined : defaultSpatial })
+      }
+    >
+      <div className="voice-form__nested-grid">
+        <TextField
+          select
+          label="Position"
+          value={mode}
+          disabled={inherited}
+          onChange={(event) =>
+            update({
+              spatial:
+                event.target.value === 'omni'
+                  ? { mode: 'omni' }
+                  : { mode: 'stereo', pan: spatial.pan ?? 0 },
+            })
+          }
+        >
+          <MenuItem value="omni">Unmodified stereo / omni</MenuItem>
+          <MenuItem value="stereo">Stereo pan</MenuItem>
+        </TextField>
+        <RangeField
+          label="Pan"
+          min={-1}
+          max={1}
+          value={mode === 'stereo' ? (spatial.pan ?? 0) : 0}
+          disabled={inherited || mode !== 'stereo'}
+          onChange={(pan) =>
+            update({ spatial: { ...spatial, mode: 'stereo', pan } })
+          }
+        />
+      </div>
+    </OptionalSetting>
+  )
+}
+
+const ScriptStepOverrides = ({ voice, step, catalog, onChange }) => {
+  const pool = catalog.pools.find((item) => item.id === step.sound?.pool)
+  return (
+    <>
+      <OptionalRangeField
+        label="Gain override"
+        value={step.gain}
+        defaultValue={pool?.gain ?? voice.gain ?? 1}
+        inheritLabel={
+          pool?.gain !== undefined ? 'Use pool default' : 'Use voice default'
+        }
+        onChange={(gain) => onChange({ gain })}
+      />
+      <OptionalRangeField
+        label="Pitch override"
+        value={step.pitch}
+        defaultValue={pool?.pitch ?? voice.pitch ?? 1}
+        inheritLabel={
+          pool?.pitch !== undefined ? 'Use pool default' : 'Use voice default'
+        }
+        min={0.01}
+        onChange={(pitch) => onChange({ pitch })}
+      />
+      <OptionalRangeField
+        label="Pan override"
+        value={step.pan}
+        defaultValue={pool?.spatial?.pan ?? voice.spatial?.pan ?? 0}
+        inheritLabel={
+          pool?.spatial?.pan !== undefined
+            ? 'Use pool default'
+            : 'Use voice default'
+        }
         min={-1}
         max={1}
-        value={voice.spatial?.pan ?? 0}
-        onChange={(pan) => update({ spatial: { ...voice.spatial, pan } })}
+        onChange={(pan) => onChange({ pan })}
       />
-    )}
-  </>
-)
+    </>
+  )
+}
 
 const ScriptEditor = ({ voice, update, catalog, errors, prefix }) => {
   const updateScenario = (index, patch) =>
@@ -183,19 +265,12 @@ const ScriptEditor = ({ voice, update, catalog, errors, prefix }) => {
                         ]
                       }
                     />
-                    <RangeField
-                      label="Gain override"
-                      value={step.gain ?? voice.gain ?? 1}
-                      onChange={(gain) =>
-                        updateStep(scenarioIndex, stepIndex, { gain })
-                      }
-                    />
-                    <RangeField
-                      label="Pitch override"
-                      value={step.pitch ?? voice.pitch ?? 1}
-                      min={0.01}
-                      onChange={(pitch) =>
-                        updateStep(scenarioIndex, stepIndex, { pitch })
+                    <ScriptStepOverrides
+                      voice={voice}
+                      step={step}
+                      catalog={catalog}
+                      onChange={(patch) =>
+                        updateStep(scenarioIndex, stepIndex, patch)
                       }
                     />
                   </>
@@ -398,6 +473,7 @@ const VoiceEditor = ({
   const [jsonError, setJsonError] = useState('')
   const update = (patch) => onChange(index, { ...voice, ...patch })
   const prefix = `voice-${index}`
+  const pool = catalog.pools.find((item) => item.id === voice.sound?.pool)
   return (
     <Card className="voice-editor">
       <CardContent>
@@ -450,23 +526,37 @@ const VoiceEditor = ({
         <section className="voice-form__section">
           <h3>Mix and timing</h3>
           <div className="voice-form__grid">
-            <RangeField
+            <OptionalRangeField
               label="Gain"
-              value={voice.gain ?? 1}
+              value={voice.gain}
+              defaultValue={pool?.gain ?? 1}
+              inheritLabel={
+                pool?.gain !== undefined ? 'Use pool default' : 'Use default'
+              }
               onChange={(gain) => update({ gain })}
             />
             {voice.kind !== 'music' && (
-              <SpatialFields voice={voice} update={update} />
+              <SpatialFields
+                voice={voice}
+                update={update}
+                pool={voice.kind === 'ambient' ? null : pool}
+              />
             )}
             {['oneShot', 'script'].includes(voice.kind) && (
               <>
-                <RangeField
+                <OptionalRangeField
                   label="Pitch"
-                  value={voice.pitch ?? 1}
+                  value={voice.pitch}
+                  defaultValue={pool?.pitch ?? 1}
+                  inheritLabel={
+                    pool?.pitch !== undefined
+                      ? 'Use pool default'
+                      : 'Use default'
+                  }
                   min={0.01}
                   onChange={(pitch) => update({ pitch })}
                 />
-                <TriggerFields voice={voice} update={update} />
+                <TriggerFields voice={voice} update={update} pool={pool} />
               </>
             )}
           </div>

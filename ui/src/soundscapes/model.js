@@ -25,13 +25,9 @@ const voiceKey = (kind) =>
   `${kind}.${window.crypto?.randomUUID?.() || Date.now().toString(36)}`
 
 export const newVoice = (kind) => {
-  const voice = { key: voiceKey(kind), kind, gain: 1 }
-  if (kind === 'ambient') voice.spatial = { mode: 'omni' }
+  const voice = { key: voiceKey(kind), kind }
   if (kind === 'oneShot') {
     Object.assign(voice, {
-      trigger: { initialDelaySeconds: 0, intervalSeconds: 60 },
-      pitch: 1,
-      spatial: { mode: 'stereo', pan: 0 },
       maxConcurrent: 1,
       overlap: 'skip',
       avoidImmediateRepeat: true,
@@ -39,9 +35,6 @@ export const newVoice = (kind) => {
   }
   if (kind === 'script') {
     Object.assign(voice, {
-      trigger: { initialDelaySeconds: 0, intervalSeconds: 60 },
-      pitch: 1,
-      spatial: { mode: 'stereo', pan: 0 },
       positionScope: 'sequence',
       scenarios: [
         {
