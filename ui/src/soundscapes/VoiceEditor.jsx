@@ -46,7 +46,10 @@ const SpatialFields = ({ voice, update }) => (
       value={voice.spatial?.mode || 'omni'}
       onChange={(event) =>
         update({
-          spatial: { mode: event.target.value, pan: voice.spatial?.pan || 0 },
+          spatial:
+            event.target.value === 'omni'
+              ? { mode: 'omni' }
+              : { mode: 'stereo', pan: voice.spatial?.pan || 0 },
         })
       }
     >

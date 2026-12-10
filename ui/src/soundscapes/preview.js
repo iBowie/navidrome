@@ -1,6 +1,6 @@
 import subsonic from '../subsonic'
 import { fetchSoundscapeBlob } from './api'
-import { rangeMax, rangeMin } from './model'
+import { rangeMax, rangeMin, sceneForApi } from './model'
 
 const randomValue = (value) => {
   const min = rangeMin(value)
@@ -19,7 +19,7 @@ export class ScenePreview {
   async start(scene, voiceKey, api) {
     this.stop()
     const generation = this.generation
-    const response = await api.previewScene(scene)
+    const response = await api.previewScene(sceneForApi(scene))
     if (generation !== this.generation) return
     this.manifest = response.soundscape
     const AudioContext = window.AudioContext || window.webkitAudioContext

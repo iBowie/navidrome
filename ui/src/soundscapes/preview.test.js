@@ -47,8 +47,18 @@ describe('ScenePreview', () => {
         },
       }),
     }
-    await preview.start({ name: 'Draft' }, null, api)
-    expect(api.previewScene).toHaveBeenCalledWith({ name: 'Draft' })
+    await preview.start(
+      {
+        name: 'Draft',
+        voices: [{ kind: 'ambient', spatial: { mode: 'omni', pan: 0 } }],
+      },
+      null,
+      api,
+    )
+    expect(api.previewScene).toHaveBeenCalledWith({
+      name: 'Draft',
+      voices: [{ kind: 'ambient', spatial: { mode: 'omni' } }],
+    })
     expect(FakeAudio.instances).toHaveLength(1)
     expect(FakeAudio.instances[0].loop).toBe(true)
     expect(FakeAudio.instances[0].paused).toBe(false)

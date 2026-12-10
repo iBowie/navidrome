@@ -25,6 +25,7 @@ vi.mock('./api', () => ({
   uploadCover: vi.fn(),
 }))
 vi.mock('react-admin', () => ({ Title: () => null }))
+vi.mock('./VoiceEditor', () => ({ default: () => null }))
 
 describe('SceneEditor conflicts', () => {
   afterEach(() => {
@@ -39,7 +40,15 @@ describe('SceneEditor conflicts', () => {
       name: 'Forest',
       formatVersion: 1,
       published: false,
-      voices: [],
+      voices: [
+        {
+          key: 'wind',
+          kind: 'ambient',
+          sound: { asset: 'asset-1' },
+          gain: 1,
+          spatial: { mode: 'omni', pan: 0 },
+        },
+      ],
     }
     const current = {
       ...edited,
@@ -66,6 +75,9 @@ describe('SceneEditor conflicts', () => {
       expect.objectContaining({ name: 'My edits' }),
       'revision-1',
     )
+    expect(api.updateScene.mock.calls[0][0].voices[0].spatial).toEqual({
+      mode: 'omni',
+    })
     expect(
       [...document.querySelectorAll('textarea')].some((field) =>
         field.value.includes('Forest from another tab'),

@@ -26,7 +26,7 @@ const voiceKey = (kind) =>
 
 export const newVoice = (kind) => {
   const voice = { key: voiceKey(kind), kind, gain: 1 }
-  if (kind === 'ambient') voice.spatial = { mode: 'omni', pan: 0 }
+  if (kind === 'ambient') voice.spatial = { mode: 'omni' }
   if (kind === 'oneShot') {
     Object.assign(voice, {
       trigger: { initialDelaySeconds: 0, intervalSeconds: 60 },
@@ -63,6 +63,15 @@ export const newVoice = (kind) => {
   }
   return voice
 }
+
+export const sceneForApi = (scene) => ({
+  ...scene,
+  voices: (scene.voices || []).map((voice) =>
+    voice.spatial?.mode === 'omni'
+      ? { ...voice, spatial: { mode: 'omni' } }
+      : voice,
+  ),
+})
 
 export const moveItem = (items, index, direction) => {
   const target = index + direction

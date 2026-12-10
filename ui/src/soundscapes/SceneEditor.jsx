@@ -15,7 +15,13 @@ import {
 } from '@material-ui/core'
 import { fetchSoundscapeBlob, uploadCover, useSoundscapeApi } from './api'
 import { TagsField } from './fields'
-import { emptyScene, newVoice, validateScene, voiceKinds } from './model'
+import {
+  emptyScene,
+  newVoice,
+  sceneForApi,
+  validateScene,
+  voiceKinds,
+} from './model'
 import { ScenePreview } from './preview'
 import VoiceEditor from './VoiceEditor'
 
@@ -110,10 +116,11 @@ const SceneEditor = ({ id, catalog, onNotice, onSaved }) => {
     if (Object.keys(validation).length) return
     setSaving(true)
     stopPreview()
+    const outgoing = sceneForApi(scene)
     try {
       const saved = scene.id
-        ? await api.updateScene(scene, baseRevision)
-        : await api.createScene(scene)
+        ? await api.updateScene(outgoing, baseRevision)
+        : await api.createScene(outgoing)
       setScene(saved)
       setBaseRevision(saved.revision)
       setDirty(false)

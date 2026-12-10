@@ -73,6 +73,30 @@ describe('VoiceEditor script rows', () => {
     })
   })
 
+  it('removes pan when an ambient voice switches to omni', () => {
+    const voice = {
+      ...newVoice('ambient'),
+      sound: { asset: 'asset-1' },
+      spatial: { mode: 'stereo', pan: 0.4 },
+    }
+    const onChange = vi.fn()
+    render(
+      <VoiceEditor
+        voice={voice}
+        index={0}
+        onChange={onChange}
+        onRemove={vi.fn()}
+        catalog={{ assets: [], pools: [] }}
+        onPreview={vi.fn()}
+        errors={{}}
+      />,
+    )
+    fireEvent.change(screen.getByDisplayValue('stereo'), {
+      target: { value: 'omni' },
+    })
+    expect(onChange.mock.calls[0][1].spatial).toEqual({ mode: 'omni' })
+  })
+
   it('renders saved music when the song query contains missing records', () => {
     const voice = { ...newVoice('music'), tracks: [{ song: 'missing-song' }] }
     render(

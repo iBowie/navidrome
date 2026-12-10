@@ -5,6 +5,7 @@ import {
   range,
   rangeMax,
   rangeMin,
+  sceneForApi,
   validateScene,
 } from './model'
 
@@ -14,6 +15,18 @@ describe('soundscape editor model', () => {
     expect(range(0.2, 0.8)).toEqual([0.2, 0.8])
     expect(rangeMin([0.2, 0.8])).toBe(0.2)
     expect(rangeMax([0.2, 0.8])).toBe(0.8)
+  })
+
+  it('omits pan from omni voices at the save and preview boundary', () => {
+    const ambient = newVoice('ambient')
+    expect(ambient.spatial).toEqual({ mode: 'omni' })
+    const scene = {
+      ...emptyScene(),
+      voices: [{ ...ambient, spatial: { mode: 'omni', pan: 0 } }],
+    }
+    const outgoing = sceneForApi(scene)
+    expect(outgoing.voices[0].spatial).toEqual({ mode: 'omni' })
+    expect(scene.voices[0].spatial).toEqual({ mode: 'omni', pan: 0 })
   })
 
   it('requires unique stable voice keys and kind-specific content', () => {
