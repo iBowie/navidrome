@@ -1,6 +1,7 @@
 package nativeapi
 
 import (
+	"archive/zip"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -161,5 +162,44 @@ var _ = Describe("Soundscape native endpoints", func() {
 		Expect(json.Unmarshal(response.Body.Bytes(), &payload)).To(Succeed())
 		Expect(payload.Duplicate).To(BeTrue())
 		Expect(payload.Asset.ID).To(Equal(asset.ID))
+	})
+
+	It("stages portable music until unavailable songs are explicitly relinked", func() {
+		ds := persistence.New(db.Db())
+		Expect(ds.MediaFile().Put(ctx, &model.MediaFile{ID: "replacement-song", LibraryID: model.DefaultLibraryID,
+			Path: "replacement.mp3", Title: "Replacement"})).To(Succeed())
+		scene := soundscapes.Scene{FormatVersion: 1, Name: "Portable", Voices: []soundscapes.Voice{{
+			Key: "music", Kind: "music", Tracks: []soundscapes.Track{{Song: "missing-song"}}, Order: "sequential",
+		}}}
+		var body bytes.Buffer
+		archive := zip.NewWriter(&body)
+		manifest, err := archive.Create("manifest.json")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(json.NewEncoder(manifest).Encode(scene)).To(Succeed())
+		Expect(archive.Close()).To(Succeed())
+		response := request(http.MethodPost, "/soundscapes/import?optimize=false", adminToken, "application/zip", &body)
+		Expect(response.Code).To(Equal(http.StatusAccepted))
+		var accepted struct {
+			Job soundscapes.ImportJob `json:"job"`
+		}
+		Expect(json.Unmarshal(response.Body.Bytes(), &accepted)).To(Succeed())
+		Eventually(func() string {
+			response := request(http.MethodGet, "/soundscape-jobs/"+accepted.Job.ID, adminToken, "", nil)
+			var job soundscapes.ImportJob
+			Expect(json.Unmarshal(response.Body.Bytes(), &job)).To(Succeed())
+			return job.State
+		}).Should(Equal("waitingForRelink"))
+		relinks, err := json.Marshal(map[string]any{"relinks": map[string]string{"missing-song": "replacement-song"}})
+		Expect(err).NotTo(HaveOccurred())
+		response = request(http.MethodPost, "/soundscape-import/"+accepted.Job.ID+"/relink", adminToken, "application/json", bytes.NewBuffer(relinks))
+		Expect(response.Code).To(Equal(http.StatusOK))
+		var completed soundscapes.ImportJob
+		Expect(json.Unmarshal(response.Body.Bytes(), &completed)).To(Succeed())
+		Expect(completed.State).To(Equal("complete"))
+		Expect(completed.SceneIDs).To(HaveLen(1))
+		saved, err := router.soundscapes.Store.Scene(completed.SceneIDs[0])
+		Expect(err).NotTo(HaveOccurred())
+		Expect(saved.Voices[0].Tracks[0].Song).To(Equal("replacement-song"))
+		Expect(saved.Published).To(BeFalse())
 	})
 })

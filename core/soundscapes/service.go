@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -24,9 +25,11 @@ type AudioProber interface {
 }
 
 type Service struct {
-	ds    model.DataStore
-	Store *Store
-	probe AudioProber
+	ds     model.DataStore
+	Store  *Store
+	probe  AudioProber
+	jobsMu sync.Mutex
+	jobs   map[string]*ImportJob
 }
 
 func NewService(ds model.DataStore, store *Store, probe AudioProber) *Service {
@@ -435,6 +438,10 @@ func (s *Service) Resolve(ctx context.Context, id string, publishedOnly bool) (M
 	if publishedOnly && !scene.Published {
 		return Manifest{}, model.ErrNotFound
 	}
+	return s.ResolveScene(ctx, scene)
+}
+
+func (s *Service) ResolveScene(ctx context.Context, scene Scene) (Manifest, error) {
 	assets, err := s.Store.Assets()
 	if err != nil {
 		return Manifest{}, err
@@ -468,9 +475,17 @@ func (s *Service) Resolve(ctx context.Context, id string, publishedOnly bool) (M
 	if len(resolvedAssets) > maxSceneAssets {
 		return Manifest{}, validationError("scene references more than %d assets", maxSceneAssets)
 	}
+	usedPools := referencedPools(scene)
+	resolvedPools := map[string]Pool{}
+	for id := range usedPools {
+		pool := pools[id]
+		pool.CreatedAt = time.Time{}
+		pool.UpdatedAt = time.Time{}
+		resolvedPools[id] = pool
+	}
 	unavailable := unavailableSongs(scene, songs)
 	filterSceneSongs(&scene, songs)
-	return Manifest{Scene: scene, Assets: resolvedAssets, Songs: songs,
+	return Manifest{Scene: scene, Assets: resolvedAssets, Pools: resolvedPools, Songs: songs,
 		UnavailableSongs: unavailable, TotalAssetBytes: totalBytes, ReferencedSongCount: len(songs)}, nil
 }
 

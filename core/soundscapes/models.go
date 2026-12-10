@@ -250,6 +250,7 @@ type UnavailableSong struct {
 type Manifest struct {
 	Scene
 	Assets              map[string]ResolvedAsset `json:"assets"`
+	Pools               map[string]Pool          `json:"pools"`
 	Songs               map[string]Song          `json:"songs"`
 	UnavailableSongs    []UnavailableSong        `json:"unavailableSongs"`
 	TotalAssetBytes     int64                    `json:"totalAssetBytes"`

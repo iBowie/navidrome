@@ -140,14 +140,24 @@ const Menu = ({ dense = false }) => {
         resources.filter(subItems('playlist')).map(renderResourceMenuItemLink)
       )}
       {localStorage.getItem('role') === 'admin' && (
-        <MenuItemLink
-          to="/librarydata"
-          activeClassName={classes.active}
-          primaryText={'Library data'}
-          leftIcon={<ViewListIcon />}
-          sidebarIsOpen={open}
-          dense={dense}
-        />
+        <>
+          <MenuItemLink
+            to="/soundscapes"
+            activeClassName={classes.active}
+            primaryText={'Soundscapes'}
+            leftIcon={<ViewListIcon />}
+            sidebarIsOpen={open}
+            dense={dense}
+          />
+          <MenuItemLink
+            to="/librarydata"
+            activeClassName={classes.active}
+            primaryText={'Library data'}
+            leftIcon={<ViewListIcon />}
+            sidebarIsOpen={open}
+            dense={dense}
+          />
+        </>
       )}
     </div>
   )

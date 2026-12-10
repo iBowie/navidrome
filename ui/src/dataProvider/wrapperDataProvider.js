@@ -274,6 +274,8 @@ const wrapperDataProvider = {
       method: 'POST',
       body: JSON.stringify({ targetId }),
     }),
+  soundscapeRequest: (url, options) =>
+    httpClient(url, options).then(({ json }) => json),
 }
 
 export default wrapperDataProvider

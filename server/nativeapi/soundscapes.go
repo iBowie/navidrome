@@ -4,8 +4,10 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"io/fs"
 	"mime"
 	"net/http"
+	"os"
 	"strconv"
 
 	"github.com/go-chi/chi/v5"
@@ -19,10 +21,16 @@ func (api *Router) addSoundscapeRoutes(r chi.Router) {
 	r.With(adminOnly).Group(func(r chi.Router) {
 		r.Get("/soundscapes", api.listSoundscapes)
 		r.Post("/soundscapes", api.createSoundscape)
+		r.Post("/soundscapes/preview", api.previewSoundscape)
 		r.Get("/soundscapes/{id}", api.getSoundscape)
 		r.Put("/soundscapes/{id}", api.updateSoundscape)
 		r.Delete("/soundscapes/{id}", api.deleteSoundscape)
 		r.Post("/soundscapes/{id}/duplicate", api.duplicateSoundscape)
+		r.Get("/soundscapes/{id}/export", api.exportSoundscape)
+		r.Post("/soundscapes/import", api.importSoundscapes)
+		r.Get("/soundscape-jobs/{id}", api.getSoundscapeJob)
+		r.Post("/soundscape-import/{id}/relink", api.relinkSoundscapeImport)
+		r.Post("/soundscape-import/{id}/commit", api.commitSoundscapeImport)
 
 		r.Get("/soundscape-assets", api.listSoundscapeAssets)
 		r.Post("/soundscape-assets", api.uploadSoundscapeAsset)
@@ -40,6 +48,7 @@ func (api *Router) addSoundscapeRoutes(r chi.Router) {
 		r.Delete("/soundscape-pools/{id}", api.deleteSoundscapePool)
 		r.Get("/soundscape-pools/{id}/usage", api.soundscapePoolUsage)
 
+		r.Get("/soundscape-covers/{id}", api.getSoundscapeCover)
 		r.Put("/soundscape-covers/{id}", api.uploadSoundscapeCover)
 		r.Delete("/soundscape-covers/{id}", api.deleteSoundscapeCover)
 	})
@@ -68,7 +77,7 @@ func soundscapeError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, model.ErrValidation):
 		status = http.StatusBadRequest
-	case errors.Is(err, model.ErrNotFound):
+	case errors.Is(err, model.ErrNotFound), errors.Is(err, fs.ErrNotExist):
 		status = http.StatusNotFound
 	case errors.Is(err, soundscapes.ErrConflict), errors.Is(err, soundscapes.ErrInUse):
 		status = http.StatusConflict
@@ -97,6 +106,20 @@ func (api *Router) createSoundscape(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, r, http.StatusCreated, saved)
+}
+
+func (api *Router) previewSoundscape(w http.ResponseWriter, r *http.Request) {
+	var scene soundscapes.Scene
+	if err := decodeSoundscapeJSON(w, r, &scene); err != nil {
+		http.Error(w, "invalid scene JSON: "+err.Error(), http.StatusBadRequest)
+		return
+	}
+	manifest, err := api.soundscapes.ResolveScene(r.Context(), scene)
+	if err != nil {
+		soundscapeError(w, r, err)
+		return
+	}
+	writeJSON(w, r, http.StatusOK, map[string]any{"soundscape": manifest})
 }
 
 func (api *Router) getSoundscape(w http.ResponseWriter, r *http.Request) {
@@ -143,6 +166,62 @@ func (api *Router) duplicateSoundscape(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, r, http.StatusCreated, scene)
 }
 
+func (api *Router) exportSoundscape(w http.ResponseWriter, r *http.Request) {
+	name, downloadName, err := api.soundscapes.ExportSceneFile(r.Context(), chi.URLParam(r, "id"))
+	if err != nil {
+		soundscapeError(w, r, err)
+		return
+	}
+	defer os.Remove(name)
+	_ = soundscapes.ServeExport(w, name, downloadName)
+}
+
+func (api *Router) importSoundscapes(w http.ResponseWriter, r *http.Request) {
+	const maxArchiveBytes = int64(4 << 30)
+	r.Body = http.MaxBytesReader(w, r.Body, maxArchiveBytes+1)
+	name, err := api.soundscapes.StageUpload(r.Body, "import.zip", maxArchiveBytes)
+	if err != nil {
+		soundscapeError(w, r, err)
+		return
+	}
+	job := api.soundscapes.StartImport(name, r.URL.Query().Get("optimize") == "true")
+	writeJSON(w, r, http.StatusAccepted, map[string]any{"job": job})
+}
+
+func (api *Router) getSoundscapeJob(w http.ResponseWriter, r *http.Request) {
+	job, err := api.soundscapes.Job(chi.URLParam(r, "id"))
+	if err != nil {
+		soundscapeError(w, r, err)
+		return
+	}
+	writeJSON(w, r, http.StatusOK, job)
+}
+
+func (api *Router) relinkSoundscapeImport(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		Relinks map[string]string `json:"relinks"`
+	}
+	if err := decodeSoundscapeJSON(w, r, &request); err != nil {
+		http.Error(w, "invalid music relinks: "+err.Error(), http.StatusBadRequest)
+		return
+	}
+	job, err := api.soundscapes.CommitImport(r.Context(), chi.URLParam(r, "id"), request.Relinks)
+	if err != nil {
+		soundscapeError(w, r, err)
+		return
+	}
+	writeJSON(w, r, http.StatusOK, job)
+}
+
+func (api *Router) commitSoundscapeImport(w http.ResponseWriter, r *http.Request) {
+	job, err := api.soundscapes.CommitLegacyImport(r.Context(), chi.URLParam(r, "id"))
+	if err != nil {
+		soundscapeError(w, r, err)
+		return
+	}
+	writeJSON(w, r, http.StatusOK, job)
+}
+
 func (api *Router) listSoundscapeAssets(w http.ResponseWriter, r *http.Request) {
 	page, err := api.soundscapes.ListAssets(nativeSoundscapeQuery(r))
 	if err != nil {
@@ -170,6 +249,16 @@ func (api *Router) uploadSoundscapeAsset(w http.ResponseWriter, r *http.Request)
 			http.Error(w, "metadata must be an asset JSON object: "+err.Error(), http.StatusBadRequest)
 			return
 		}
+	}
+	if r.URL.Query().Get("optimize") == "true" {
+		name, err := api.soundscapes.StageUpload(file, header.Filename, soundscapes.MaxUploadBytes)
+		if err != nil {
+			soundscapeError(w, r, err)
+			return
+		}
+		job := api.soundscapes.StartAssetOptimization(name, header.Filename, metadata)
+		writeJSON(w, r, http.StatusAccepted, map[string]any{"job": job})
+		return
 	}
 	asset, duplicate, err := api.soundscapes.CreateAsset(r.Context(), header.Filename, file, metadata)
 	if err != nil {
@@ -325,6 +414,17 @@ func (api *Router) soundscapePoolUsage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, r, http.StatusOK, map[string]any{"usedBy": usage})
+}
+
+func (api *Router) getSoundscapeCover(w http.ResponseWriter, r *http.Request) {
+	file, info, err := api.soundscapes.Store.OpenCover(chi.URLParam(r, "id"))
+	if err != nil {
+		soundscapeError(w, r, err)
+		return
+	}
+	defer file.Close()
+	w.Header().Set("Content-Type", "image/webp")
+	http.ServeContent(w, r, "", info.ModTime(), file)
 }
 
 func (api *Router) uploadSoundscapeCover(w http.ResponseWriter, r *http.Request) {
