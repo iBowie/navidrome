@@ -12,7 +12,6 @@ import {
   DialogTitle,
   FormControlLabel,
   LinearProgress,
-  MenuItem,
   Table,
   TableBody,
   TableCell,
@@ -26,6 +25,7 @@ import { useSoundscapeCatalog } from './catalog'
 import { formatBytes } from './model'
 import SceneEditor from './SceneEditor'
 import SoundLibrary from './SoundLibrary'
+import './soundscapes.css'
 
 export const ImportDialog = ({ open, onClose, onImported, onNotice }) => {
   const api = useSoundscapeApi()
@@ -185,10 +185,19 @@ export const ImportDialog = ({ open, onClose, onImported, onNotice }) => {
   )
 }
 
-const Soundscapes = ({ sceneId }) => {
+const Notice = ({ notice }) =>
+  notice ? (
+    <p
+      role="status"
+      style={{ color: notice.kind === 'error' ? 'red' : 'inherit' }}
+    >
+      {notice.text}
+    </p>
+  ) : null
+
+const Soundscapes = ({ sceneId, library = false }) => {
   const history = useHistory()
   const api = useSoundscapeApi()
-  const [tab, setTab] = useState('scenes')
   const [notice, setNotice] = useState(null)
   const [catalog, refreshCatalog] = useSoundscapeCatalog()
   const [page, setPage] = useState({ items: [], total: 0 })
@@ -206,151 +215,149 @@ const Soundscapes = ({ sceneId }) => {
     }
   }, [search, onNotice, api])
   useEffect(() => {
+    if (sceneId || library) return undefined
     const timer = setTimeout(refreshScenes, 200)
     return () => clearTimeout(timer)
-  }, [refreshScenes])
+  }, [refreshScenes, sceneId, library])
 
   if (sceneId) {
     return (
-      <div style={{ margin: '1em' }}>
+      <div className="soundscapes-page">
         <SceneEditor
           id={sceneId}
           catalog={catalog}
           onNotice={onNotice}
           onSaved={refreshCatalog}
         />
-        {notice && (
-          <p
-            role="status"
-            style={{ color: notice.kind === 'error' ? 'red' : 'inherit' }}
-          >
-            {notice.text}
-          </p>
-        )}
+        <Notice notice={notice} />
       </div>
     )
   }
 
-  return (
-    <div style={{ margin: '1em' }}>
-      <Title title="Navidrome - Soundscapes" />
-      <TextField
-        select
-        label="Soundscapes section"
-        value={tab}
-        onChange={(event) => setTab(event.target.value)}
-      >
-        <MenuItem value="scenes">Scene editor</MenuItem>
-        <MenuItem value="library">Sound library</MenuItem>
-      </TextField>
-      {tab === 'library' ? (
+  if (library) {
+    return (
+      <div className="soundscapes-page">
+        <Title title="Navidrome - Sound library" />
+        <header className="soundscapes-page__header">
+          <div>
+            <h1>Sound library</h1>
+            <p>Manage shared audio assets and reusable variant pools.</p>
+          </div>
+          <Button onClick={() => history.push('/soundscapes')}>
+            Back to soundscapes
+          </Button>
+        </header>
         <SoundLibrary
           catalog={catalog}
           refreshCatalog={refreshCatalog}
           onNotice={onNotice}
         />
-      ) : (
-        <>
-          <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
-            <Button
-              variant="contained"
-              color="primary"
-              onClick={() => history.push('/soundscapes/scene/new')}
-            >
-              New soundscape
-            </Button>
-            <Button onClick={() => setImporting(true)}>Import</Button>
-            <TextField
-              label="Search scenes"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
-          </div>
-          <Card style={{ marginTop: 16 }}>
-            <CardContent>
-              <Table>
-                <TableHead>
-                  <TableRow>
-                    <TableCell>Name</TableCell>
-                    <TableCell>Collection</TableCell>
-                    <TableCell>Status</TableCell>
-                    <TableCell>Size</TableCell>
-                    <TableCell>Actions</TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {page.items.map((scene) => (
-                    <TableRow key={scene.id}>
-                      <TableCell>
-                        {scene.name}
-                        <br />
-                        <small>
-                          {scene.author} · {scene.voiceCount} voices
-                        </small>
-                      </TableCell>
-                      <TableCell>{scene.collection?.name}</TableCell>
-                      <TableCell>
-                        {scene.published ? 'Published' : 'Draft'}
-                        {!scene.available && ' · Invalid'}
-                      </TableCell>
-                      <TableCell>
-                        {formatBytes(scene.totalAssetBytes)}
-                        <br />
-                        <small>
-                          {scene.referencedSongCount} Navidrome songs
-                        </small>
-                      </TableCell>
-                      <TableCell>
-                        <Button
-                          onClick={() =>
-                            history.push(`/soundscapes/scene/${scene.id}`)
-                          }
-                        >
-                          Edit
-                        </Button>
-                        <Button
-                          onClick={async () => {
-                            await api.duplicateScene(scene.id)
-                            await refreshScenes()
-                          }}
-                        >
-                          Duplicate
-                        </Button>
-                        <Button
-                          onClick={() =>
-                            exportSoundscape(scene).catch((error) =>
-                              onNotice(error.message, 'error'),
-                            )
-                          }
-                        >
-                          Export
-                        </Button>
-                        <Button
-                          onClick={async () => {
-                            if (!window.confirm(`Delete ${scene.name}?`)) return
-                            await api.deleteScene(scene.id)
-                            await refreshScenes()
-                          }}
-                        >
-                          Delete
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
-        </>
-      )}
-      {notice && (
-        <p
-          role="status"
-          style={{ color: notice.kind === 'error' ? 'red' : 'inherit' }}
-        >
-          {notice.text}
-        </p>
-      )}
+        <Notice notice={notice} />
+      </div>
+    )
+  }
+
+  return (
+    <div className="soundscapes-page">
+      <Title title="Navidrome - Soundscapes" />
+      <header className="soundscapes-page__header">
+        <div>
+          <h1>Soundscapes</h1>
+          <p>Create, import, and manage listening scenes.</p>
+        </div>
+        <div className="scene-editor__actions">
+          <Button onClick={() => history.push('/soundscapes/library')}>
+            Sound library
+          </Button>
+          <Button onClick={() => setImporting(true)}>Import</Button>
+          <Button
+            variant="contained"
+            color="primary"
+            onClick={() => history.push('/soundscapes/scene/new')}
+          >
+            New soundscape
+          </Button>
+        </div>
+      </header>
+      <TextField
+        label="Search scenes"
+        value={search}
+        onChange={(event) => setSearch(event.target.value)}
+      />
+      <Card style={{ marginTop: 16 }}>
+        <CardContent>
+          <Table>
+            <TableHead>
+              <TableRow>
+                <TableCell>Name</TableCell>
+                <TableCell>Collection</TableCell>
+                <TableCell>Status</TableCell>
+                <TableCell>Size</TableCell>
+                <TableCell>Actions</TableCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {page.items.map((scene) => (
+                <TableRow key={scene.id}>
+                  <TableCell>
+                    {scene.name}
+                    <br />
+                    <small>
+                      {scene.author} · {scene.voiceCount} voices
+                    </small>
+                  </TableCell>
+                  <TableCell>{scene.collection?.name}</TableCell>
+                  <TableCell>
+                    {scene.published ? 'Published' : 'Draft'}
+                    {!scene.available && ' · Invalid'}
+                  </TableCell>
+                  <TableCell>
+                    {formatBytes(scene.totalAssetBytes)}
+                    <br />
+                    <small>{scene.referencedSongCount} Navidrome songs</small>
+                  </TableCell>
+                  <TableCell>
+                    <Button
+                      onClick={() =>
+                        history.push(`/soundscapes/scene/${scene.id}`)
+                      }
+                    >
+                      Edit
+                    </Button>
+                    <Button
+                      onClick={async () => {
+                        await api.duplicateScene(scene.id)
+                        await refreshScenes()
+                      }}
+                    >
+                      Duplicate
+                    </Button>
+                    <Button
+                      onClick={() =>
+                        exportSoundscape(scene).catch((error) =>
+                          onNotice(error.message, 'error'),
+                        )
+                      }
+                    >
+                      Export
+                    </Button>
+                    <Button
+                      onClick={async () => {
+                        if (!window.confirm(`Delete ${scene.name}?`)) return
+                        await api.deleteScene(scene.id)
+                        await refreshScenes()
+                      }}
+                    >
+                      Delete
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+      <Notice notice={notice} />
       <ImportDialog
         open={importing}
         onClose={() => setImporting(false)}

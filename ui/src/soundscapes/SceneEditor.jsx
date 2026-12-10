@@ -15,15 +15,11 @@ import {
 } from '@material-ui/core'
 import { fetchSoundscapeBlob, uploadCover, useSoundscapeApi } from './api'
 import { TagsField } from './fields'
-import {
-  emptyScene,
-  newVoice,
-  sceneForApi,
-  validateScene,
-  voiceKinds,
-} from './model'
+import { emptyScene, newVoice, sceneForApi, validateScene } from './model'
 import { ScenePreview } from './preview'
 import VoiceEditor from './VoiceEditor'
+import VoiceTree from './VoiceTree'
+import './soundscapes.css'
 
 const SceneEditor = ({ id, catalog, onNotice, onSaved }) => {
   const history = useHistory()
@@ -36,14 +32,20 @@ const SceneEditor = ({ id, catalog, onNotice, onSaved }) => {
   const [conflict, setConflict] = useState(null)
   const [previewing, setPreviewing] = useState(null)
   const [coverUrl, setCoverUrl] = useState(null)
+  const [selectedIndex, setSelectedIndex] = useState(null)
   const preview = useRef(new ScenePreview())
   const update = useCallback((patch) => {
     setScene((current) => ({ ...current, ...patch }))
     setDirty(true)
   }, [])
+  const stopPreview = useCallback(() => {
+    preview.current.stop()
+    setPreviewing(null)
+  }, [])
 
   useEffect(() => {
     let active = true
+    setSelectedIndex(null)
     if (id === 'new') {
       setScene(emptyScene())
       setBaseRevision('')
@@ -76,6 +78,17 @@ const SceneEditor = ({ id, catalog, onNotice, onSaved }) => {
   useEffect(() => () => preview.current.stop(), [])
 
   useEffect(() => {
+    if (!previewing || !scene) return undefined
+    const timer = setTimeout(() => {
+      preview.current.update(scene).catch((error) => {
+        stopPreview()
+        onNotice(`Preview stopped: ${error.message}`, 'error')
+      })
+    }, 120)
+    return () => clearTimeout(timer)
+  }, [scene, previewing, onNotice, stopPreview])
+
+  useEffect(() => {
     let revoked = false
     if (scene?.cover) {
       fetchSoundscapeBlob(`/api/soundscape-covers/${scene.id}`)
@@ -100,14 +113,9 @@ const SceneEditor = ({ id, catalog, onNotice, onSaved }) => {
       setPreviewing(voiceKey || 'scene')
       await preview.current.start(scene, voiceKey, api)
     } catch (error) {
-      preview.current.stop()
-      setPreviewing(null)
+      stopPreview()
       onNotice(`Preview stopped: ${error.message}`, 'error')
     }
-  }
-  const stopPreview = () => {
-    preview.current.stop()
-    setPreviewing(null)
   }
 
   const save = async () => {
@@ -115,7 +123,6 @@ const SceneEditor = ({ id, catalog, onNotice, onSaved }) => {
     setErrors(validation)
     if (Object.keys(validation).length) return
     setSaving(true)
-    stopPreview()
     const outgoing = sceneForApi(scene)
     try {
       const saved = scene.id
@@ -147,14 +154,23 @@ const SceneEditor = ({ id, catalog, onNotice, onSaved }) => {
       ),
     })
   }
-  const addVoice = (kind) =>
+  const addVoice = (kind) => {
     update({ voices: [...scene.voices, newVoice(kind)] })
-  const removeVoice = (index) =>
+    setSelectedIndex(scene.voices.length)
+  }
+  const removeVoice = (index) => {
     update({
       voices: scene.voices.filter((_, voiceIndex) => voiceIndex !== index),
     })
+    setSelectedIndex((current) => {
+      if (current === index) return null
+      return current > index ? current - 1 : current
+    })
+  }
 
   if (!scene) return <Title title="Navidrome - Soundscapes" />
+  const selectedVoice =
+    selectedIndex === null ? null : scene.voices[selectedIndex] || null
 
   return (
     <div>
@@ -163,180 +179,205 @@ const SceneEditor = ({ id, catalog, onNotice, onSaved }) => {
         when={dirty}
         message="You have unsaved soundscape changes. Leave without saving?"
       />
-      <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
-        <Button
-          variant="contained"
-          color="primary"
-          disabled={saving}
-          onClick={save}
-        >
-          {saving ? 'Saving…' : 'Save soundscape'}
-        </Button>
-        <Button onClick={() => history.push('/soundscapes')}>
-          Back to scenes
-        </Button>
-        {previewing ? (
-          <Button onClick={stopPreview}>Stop preview</Button>
-        ) : (
-          <Button onClick={() => startPreview()}>Preview whole scene</Button>
-        )}
+      <header className="scene-editor__header">
+        <div>
+          <Button onClick={() => history.push('/soundscapes')}>
+            Back to scenes
+          </Button>
+          <h1>{scene.name || 'New soundscape'}</h1>
+          <p>Edit the scene details and build its mix from reusable voices.</p>
+        </div>
+        <div className="scene-editor__actions">
+          {previewing ? (
+            <Button variant="outlined" onClick={stopPreview}>
+              Stop preview
+            </Button>
+          ) : (
+            <Button variant="outlined" onClick={() => startPreview()}>
+              Preview whole scene
+            </Button>
+          )}
+          <Button
+            variant="contained"
+            color="primary"
+            disabled={saving}
+            onClick={save}
+          >
+            {saving ? 'Saving…' : 'Save soundscape'}
+          </Button>
+        </div>
+      </header>
+      <div
+        className={`scene-editor__status${previewing ? ' scene-editor__status--live' : ''}`}
+        role="status"
+      >
+        {previewing
+          ? 'Live preview is playing. Changes apply without restarting unchanged sounds.'
+          : ''}
       </div>
-      <Card>
+      <Card className="metadata-card">
         <CardContent>
-          <TextField
-            fullWidth
-            required
-            label="Name"
-            value={scene.name}
-            error={!!errors.name}
-            helperText={errors.name}
-            onChange={(event) => update({ name: event.target.value })}
-          />
-          <TextField
-            fullWidth
-            label="Author"
-            value={scene.author || ''}
-            onChange={(event) => update({ author: event.target.value })}
-          />
-          <TextField
-            fullWidth
-            multiline
-            label="Description"
-            value={scene.description || ''}
-            onChange={(event) => update({ description: event.target.value })}
-          />
-          <TagsField
-            suggestions={[...catalog.assets, ...catalog.pools].flatMap(
-              (item) => item.tags || [],
-            )}
-            value={scene.tags}
-            onChange={(tags) => update({ tags })}
-          />
-          <TextField
-            label="Collection id"
-            value={scene.collection?.id || ''}
-            onChange={(event) =>
-              update({
-                collection: {
-                  ...scene.collection,
-                  id: event.target.value,
-                  name: scene.collection?.name || '',
-                },
-              })
-            }
-          />
-          <TextField
-            label="Collection name"
-            value={scene.collection?.name || ''}
-            onChange={(event) =>
-              update({
-                collection: {
-                  ...scene.collection,
-                  id: scene.collection?.id || '',
-                  name: event.target.value,
-                },
-              })
-            }
-          />
-          <TextField
-            fullWidth
-            label="Required features"
-            value={scene.requiredFeatures?.join(', ') || ''}
-            helperText="Advanced; comma-separated client feature tokens"
-            onChange={(event) =>
-              update({
-                requiredFeatures: event.target.value
-                  .split(',')
-                  .map((value) => value.trim())
-                  .filter(Boolean),
-              })
-            }
-          />
-          <FormControlLabel
-            control={
-              <Checkbox
-                checked={!!scene.published}
-                onChange={(event) =>
-                  update({ published: event.target.checked })
-                }
-              />
-            }
-            label="Published to signed-in listeners"
-          />
-          <div>
-            {coverUrl && (
-              <img
-                src={coverUrl}
-                alt="Soundscape cover"
-                style={{
-                  width: 160,
-                  height: 160,
-                  objectFit: 'cover',
-                  display: 'block',
-                  marginBottom: 8,
-                }}
-              />
-            )}
-            <input
-              type="file"
-              accept="image/webp"
-              disabled={!scene.id || dirty}
-              onChange={async (event) => {
-                const file = event.target.files[0]
-                if (!file) return
-                stopPreview()
-                try {
-                  const saved = await uploadCover(scene.id, file)
-                  setScene(saved)
-                  setBaseRevision(saved.revision)
-                  onNotice('Cover replaced')
-                } catch (error) {
-                  onNotice(error.message, 'error')
-                }
-              }}
+          <div className="metadata-grid">
+            <TextField
+              fullWidth
+              required
+              label="Name"
+              value={scene.name}
+              error={!!errors.name}
+              helperText={errors.name}
+              onChange={(event) => update({ name: event.target.value })}
             />
-            {scene.cover && (
-              <Button
-                disabled={!scene.id || dirty}
-                onClick={async () => {
-                  stopPreview()
-                  const saved = await api.deleteCover(scene.id)
-                  setScene(saved)
-                  setBaseRevision(saved.revision)
-                }}
-              >
-                Remove cover
-              </Button>
-            )}
-            {(!scene.id || dirty) && (
-              <small> Save pending changes before changing the cover.</small>
-            )}
+            <TextField
+              fullWidth
+              label="Author"
+              value={scene.author || ''}
+              onChange={(event) => update({ author: event.target.value })}
+            />
+            <TextField
+              className="metadata-grid__wide"
+              fullWidth
+              multiline
+              minRows={2}
+              label="Description"
+              value={scene.description || ''}
+              onChange={(event) => update({ description: event.target.value })}
+            />
+            <div className="metadata-grid__wide">
+              <TagsField
+                suggestions={[...catalog.assets, ...catalog.pools].flatMap(
+                  (item) => item.tags || [],
+                )}
+                value={scene.tags}
+                onChange={(tags) => update({ tags })}
+              />
+            </div>
+            <TextField
+              label="Collection id"
+              value={scene.collection?.id || ''}
+              onChange={(event) =>
+                update({
+                  collection: {
+                    ...scene.collection,
+                    id: event.target.value,
+                    name: scene.collection?.name || '',
+                  },
+                })
+              }
+            />
+            <TextField
+              label="Collection name"
+              value={scene.collection?.name || ''}
+              onChange={(event) =>
+                update({
+                  collection: {
+                    ...scene.collection,
+                    id: scene.collection?.id || '',
+                    name: event.target.value,
+                  },
+                })
+              }
+            />
+            <TextField
+              fullWidth
+              label="Required features"
+              value={scene.requiredFeatures?.join(', ') || ''}
+              helperText="Advanced; comma-separated client feature tokens"
+              onChange={(event) =>
+                update({
+                  requiredFeatures: event.target.value
+                    .split(',')
+                    .map((value) => value.trim())
+                    .filter(Boolean),
+                })
+              }
+            />
+            <FormControlLabel
+              className="metadata-grid__checkbox"
+              control={
+                <Checkbox
+                  checked={!!scene.published}
+                  onChange={(event) =>
+                    update({ published: event.target.checked })
+                  }
+                />
+              }
+              label="Published to signed-in listeners"
+            />
+            <div className="metadata-grid__wide cover-editor">
+              {coverUrl && <img src={coverUrl} alt="Soundscape cover" />}
+              <div className="cover-editor__controls">
+                <input
+                  type="file"
+                  accept="image/webp"
+                  disabled={!scene.id || dirty}
+                  onChange={async (event) => {
+                    const file = event.target.files[0]
+                    if (!file) return
+                    stopPreview()
+                    try {
+                      const saved = await uploadCover(scene.id, file)
+                      setScene(saved)
+                      setBaseRevision(saved.revision)
+                      onNotice('Cover replaced')
+                    } catch (error) {
+                      onNotice(error.message, 'error')
+                    }
+                  }}
+                />
+                {scene.cover && (
+                  <Button
+                    disabled={!scene.id || dirty}
+                    onClick={async () => {
+                      stopPreview()
+                      const saved = await api.deleteCover(scene.id)
+                      setScene(saved)
+                      setBaseRevision(saved.revision)
+                    }}
+                  >
+                    Remove cover
+                  </Button>
+                )}
+                {(!scene.id || dirty) && (
+                  <small>Save pending changes before changing the cover.</small>
+                )}
+              </div>
+            </div>
           </div>
         </CardContent>
       </Card>
-      {voiceKinds.map(([kind, label]) => (
-        <section key={kind} style={{ marginTop: 24 }}>
-          <h2>{label}</h2>
-          {scene.voices.map(
-            (voice, index) =>
-              voice.kind === kind && (
-                <VoiceEditor
-                  key={`${voice.key}-${index}`}
-                  voice={voice}
-                  index={index}
-                  onChange={changeVoice}
-                  onRemove={removeVoice}
-                  catalog={catalog}
-                  onPreview={startPreview}
-                  errors={errors}
-                />
-              ),
-          )}
-          <Button variant="outlined" onClick={() => addVoice(kind)}>
-            Add {label.toLowerCase()} voice
-          </Button>
-        </section>
-      ))}
+      <div className="voice-workspace">
+        <VoiceTree
+          voices={scene.voices}
+          selectedIndex={selectedIndex}
+          onSelect={setSelectedIndex}
+          onAdd={addVoice}
+        />
+        {selectedVoice ? (
+          <VoiceEditor
+            key={selectedIndex}
+            voice={selectedVoice}
+            index={selectedIndex}
+            onChange={changeVoice}
+            onRemove={removeVoice}
+            catalog={catalog}
+            onPreview={startPreview}
+            onStopPreview={stopPreview}
+            previewing={previewing === selectedVoice.key}
+            errors={errors}
+          />
+        ) : (
+          <Card className="empty-voice-editor">
+            <h2>
+              {scene.voices.length ? 'Select a voice' : 'Build your scene'}
+            </h2>
+            <p>
+              {scene.voices.length
+                ? 'Choose a voice in the tree to view its settings. Other voices stay collapsed.'
+                : 'Use the + buttons to add ambience, one-shots, scripts, or music.'}
+            </p>
+          </Card>
+        )}
+      </div>
       <Dialog
         open={!!conflict}
         onClose={() => setConflict(null)}
@@ -349,7 +390,7 @@ const SceneEditor = ({ id, catalog, onNotice, onSaved }) => {
             Another editor saved this scene. Compare the server version with
             your edits, or reload the server version.
           </p>
-          <div style={{ display: 'flex', gap: 16 }}>
+          <div className="scene-conflict__comparison">
             <TextField
               fullWidth
               multiline
@@ -373,7 +414,7 @@ const SceneEditor = ({ id, catalog, onNotice, onSaved }) => {
           <Button
             color="primary"
             onClick={() => {
-              preview.current.stop()
+              stopPreview()
               setScene(conflict)
               setBaseRevision(conflict.revision)
               setDirty(false)

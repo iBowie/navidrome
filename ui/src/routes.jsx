@@ -14,6 +14,12 @@ const routes = [
   />,
   <Route
     exact
+    path="/soundscapes/library"
+    render={() => <Soundscapes library />}
+    key={'soundscape-library'}
+  />,
+  <Route
+    exact
     path="/soundscapes/scene/:id"
     render={({ match }) => <Soundscapes sceneId={match.params.id} />}
     key={'soundscape-editor'}

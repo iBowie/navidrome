@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import PoolEditor from './PoolEditor'
 
 vi.mock('./fields', () => ({
+  NumberField: () => null,
   RangeField: () => null,
   TagsField: () => null,
   SoundPicker: ({ onChange }) => (

@@ -5,6 +5,7 @@ import clsx from 'clsx'
 import { useTranslate, MenuItemLink, getResources } from 'react-admin'
 import ViewListIcon from '@material-ui/icons/ViewList'
 import AlbumIcon from '@material-ui/icons/Album'
+import LibraryMusicIcon from '@material-ui/icons/LibraryMusic'
 import SubMenu from './SubMenu'
 import { humanize, pluralize } from 'inflection'
 import albumLists from '../album/albumLists'
@@ -148,6 +149,16 @@ const Menu = ({ dense = false }) => {
             leftIcon={<ViewListIcon />}
             sidebarIsOpen={open}
             dense={dense}
+            exact
+          />
+          <MenuItemLink
+            to="/soundscapes/library"
+            activeClassName={classes.active}
+            primaryText={'Sound library'}
+            leftIcon={<LibraryMusicIcon />}
+            sidebarIsOpen={open}
+            dense={dense}
+            exact
           />
           <MenuItemLink
             to="/librarydata"

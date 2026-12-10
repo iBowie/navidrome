@@ -1,0 +1,376 @@
+.soundscapes-page {
+  box-sizing: border-box;
+  max-width: 1600px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+.soundscapes-page__header,
+.scene-editor__header,
+.scene-editor__actions,
+.scene-editor__status,
+.cover-editor,
+.voice-editor__header,
+.voice-editor__actions,
+.music-editor__add,
+.pool-editor__add {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.soundscapes-page__header,
+.scene-editor__header,
+.voice-editor__header {
+  justify-content: space-between;
+}
+
+.soundscapes-page__header {
+  align-items: flex-start;
+  margin-bottom: 20px;
+}
+
+.soundscapes-page__header h1,
+.scene-editor__header h1 {
+  margin: 0 0 4px;
+}
+
+.soundscapes-page__header p,
+.scene-editor__header p,
+.voice-tree__hint,
+.empty-voice-editor p {
+  margin: 0;
+  color: inherit;
+  opacity: 0.65;
+}
+
+.scene-editor__header {
+  align-items: flex-start;
+  margin-bottom: 20px;
+}
+
+.scene-editor__actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.scene-editor__status {
+  margin: -8px 0 20px;
+  min-height: 24px;
+  color: inherit;
+  opacity: 0.7;
+}
+
+.scene-editor__status--live {
+  color: #43a047;
+  font-weight: 500;
+  opacity: 1;
+}
+
+.metadata-card {
+  margin-bottom: 24px;
+}
+
+.metadata-grid,
+.voice-form__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 18px 20px;
+  align-items: start;
+}
+
+.metadata-grid__wide {
+  grid-column: 1 / -1;
+}
+
+.metadata-grid__checkbox {
+  align-self: center;
+}
+
+.cover-editor {
+  align-items: flex-start;
+  flex-wrap: wrap;
+  padding-top: 8px;
+}
+
+.cover-editor img {
+  display: block;
+  width: 144px;
+  height: 144px;
+  object-fit: cover;
+  border-radius: 4px;
+}
+
+.cover-editor__controls {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.voice-workspace {
+  display: grid;
+  grid-template-columns: minmax(240px, 300px) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.voice-tree {
+  position: sticky;
+  top: 16px;
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+}
+
+.voice-tree__hint {
+  margin-bottom: 16px;
+  font-size: 0.875rem;
+}
+
+.voice-tree__kind {
+  padding: 12px 0;
+  border-top: 1px solid rgba(128, 128, 128, 0.3);
+}
+
+.voice-tree__kind-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 40px;
+}
+
+.voice-tree__kind-header > span {
+  font-weight: 600;
+}
+
+.voice-tree details {
+  margin-left: 4px;
+}
+
+.voice-tree details details {
+  margin-left: 14px;
+}
+
+.voice-tree summary {
+  padding: 7px 4px;
+  cursor: pointer;
+  color: inherit;
+  opacity: 0.75;
+}
+
+.voice-tree__leaves {
+  margin-left: 14px;
+}
+
+.voice-tree__leaf {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 2px 0;
+  padding: 8px 10px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.voice-tree__leaf:hover {
+  background: rgba(128, 128, 128, 0.15);
+}
+
+.voice-tree__leaf[aria-pressed='true'] {
+  background: rgba(63, 81, 181, 0.2);
+  color: inherit;
+  font-weight: 600;
+}
+
+.voice-tree__empty {
+  display: block;
+  padding: 4px 8px 8px;
+  color: inherit;
+  opacity: 0.6;
+}
+
+.voice-editor__header {
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.voice-editor__key {
+  min-width: 220px;
+  flex: 1;
+}
+
+.voice-editor__actions {
+  flex-shrink: 0;
+}
+
+.voice-form__section {
+  margin-top: 26px;
+  padding-top: 20px;
+  border-top: 1px solid rgba(128, 128, 128, 0.3);
+}
+
+.voice-form__section h3 {
+  margin: 0 0 16px;
+}
+
+.voice-form__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  margin-top: 16px;
+}
+
+.range-field {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 230px;
+}
+
+.range-field__inputs {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+}
+
+.range-field__inputs .MuiTextField-root {
+  min-width: 100px;
+  width: 100%;
+}
+
+.sound-picker {
+  min-width: 240px;
+  flex: 1;
+}
+
+.sound-picker__search {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.script-scenario {
+  margin-top: 16px;
+}
+
+.script-scenario__header {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) minmax(100px, 160px) auto;
+  gap: 12px;
+  align-items: center;
+}
+
+.script-step {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  margin-top: 14px;
+  padding: 16px;
+  border-radius: 4px;
+  background: rgba(128, 128, 128, 0.12);
+}
+
+.script-step__actions {
+  display: flex;
+  margin-left: auto;
+}
+
+.script-scenario__add {
+  margin-top: 12px;
+}
+
+.music-track {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 4px 0;
+  border-bottom: 1px solid rgba(128, 128, 128, 0.25);
+}
+
+.music-track > span {
+  flex: 1;
+}
+
+.music-editor__add,
+.pool-editor__add {
+  align-items: flex-end;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+
+.music-editor__settings {
+  margin-top: 20px;
+}
+
+.empty-voice-editor {
+  padding: 56px 28px;
+  text-align: center;
+}
+
+.empty-voice-editor h2 {
+  margin-top: 0;
+}
+
+.scene-conflict__comparison {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+@media (max-width: 900px) {
+  .soundscapes-page {
+    padding: 16px;
+  }
+
+  .soundscapes-page__header,
+  .scene-editor__header {
+    flex-direction: column;
+  }
+
+  .scene-editor__actions {
+    justify-content: flex-start;
+  }
+
+  .voice-workspace {
+    grid-template-columns: 1fr;
+  }
+
+  .voice-tree {
+    position: static;
+    max-height: none;
+  }
+
+  .scene-conflict__comparison {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .metadata-grid,
+  .voice-form__grid,
+  .script-scenario__header {
+    grid-template-columns: 1fr;
+  }
+
+  .voice-editor__header {
+    flex-direction: column;
+  }
+
+  .voice-editor__key {
+    width: 100%;
+  }
+
+  .range-field {
+    min-width: 0;
+  }
+}

@@ -16,7 +16,7 @@ import ArrowDownwardIcon from '@material-ui/icons/ArrowDownward'
 import ArrowUpwardIcon from '@material-ui/icons/ArrowUpward'
 import DeleteIcon from '@material-ui/icons/Delete'
 import PlayArrowIcon from '@material-ui/icons/PlayArrow'
-import { RangeField, SoundPicker, TagsField } from './fields'
+import { NumberField, RangeField, SoundPicker, TagsField } from './fields'
 import { moveItem } from './model'
 
 const PoolEditor = ({
@@ -90,14 +90,12 @@ const PoolEditor = ({
               <TableRow key={`${item.asset}-${index}`}>
                 <TableCell>{assetName(item.asset)}</TableCell>
                 <TableCell>
-                  <TextField
-                    type="number"
+                  <NumberField
                     label="Weight"
-                    value={item.weight}
-                    inputProps={{ min: 0.01, step: 0.1 }}
-                    onChange={(event) =>
-                      updateAsset(index, { weight: Number(event.target.value) })
-                    }
+                    value={item.weight ?? 1}
+                    min={0.01}
+                    step={0.1}
+                    onChange={(weight) => updateAsset(index, { weight })}
                   />
                 </TableCell>
                 <TableCell>
@@ -149,7 +147,7 @@ const PoolEditor = ({
             Add at least one sound variant before saving the pool.
           </p>
         )}
-        <div style={{ display: 'flex', alignItems: 'flex-end', gap: 12 }}>
+        <div className="pool-editor__add">
           <SoundPicker
             catalog={{ assets, pools: [] }}
             allowPools={false}
@@ -173,7 +171,7 @@ const PoolEditor = ({
           Default voice settings
         </Button>
         {defaults && (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16 }}>
+          <div className="voice-form__grid">
             <RangeField
               label="Gain"
               value={pool.gain ?? 1}

@@ -69,6 +69,91 @@ describe('ScenePreview', () => {
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:preview')
   })
 
+  it('applies gain changes to a playing voice without restarting it', async () => {
+    const preview = new ScenePreview()
+    const api = {
+      previewScene: vi
+        .fn()
+        .mockResolvedValueOnce({
+          soundscape: {
+            voices: [
+              {
+                key: 'wind',
+                kind: 'ambient',
+                sound: { asset: 'a1' },
+                gain: 0.4,
+              },
+            ],
+            assets: { a1: { id: 'a1' } },
+            pools: {},
+          },
+        })
+        .mockResolvedValueOnce({
+          soundscape: {
+            voices: [
+              {
+                key: 'wind',
+                kind: 'ambient',
+                sound: { asset: 'a1' },
+                gain: 0.7,
+              },
+            ],
+            assets: { a1: { id: 'a1' } },
+            pools: {},
+          },
+        }),
+    }
+    await preview.start({ name: 'Draft' }, null, api)
+    const element = FakeAudio.instances[0]
+
+    await preview.update({ name: 'Draft', gain: 0.7 })
+
+    expect(FakeAudio.instances).toHaveLength(1)
+    expect(element.paused).toBe(false)
+    expect(element.volume).toBe(0.7)
+  })
+
+  it('stops removed voices and adds new voices without restarting shared audio', async () => {
+    const preview = new ScenePreview()
+    const api = {
+      previewScene: vi.fn(async (scene) => ({
+        soundscape: {
+          voices: scene.voices,
+          assets: {
+            a1: { id: 'a1' },
+            a2: { id: 'a2' },
+            a3: { id: 'a3' },
+          },
+          pools: {},
+        },
+      })),
+    }
+    const voice = (key, asset) => ({
+      key,
+      kind: 'ambient',
+      sound: { asset },
+      gain: 0.4,
+    })
+    await preview.start(
+      { name: 'Draft', voices: [voice('wind', 'a1'), voice('rain', 'a2')] },
+      null,
+      api,
+    )
+    const [wind, rain] = FakeAudio.instances
+
+    await preview.update({ name: 'Draft', voices: [voice('wind', 'a1')] })
+
+    expect(wind.paused).toBe(false)
+    expect(rain.paused).toBe(true)
+    await preview.update({
+      name: 'Draft',
+      voices: [voice('wind', 'a1'), voice('thunder', 'a3')],
+    })
+    expect(FakeAudio.instances).toHaveLength(3)
+    expect(wind.paused).toBe(false)
+    expect(FakeAudio.instances[2].paused).toBe(false)
+  })
+
   it('does not leak an object URL when cancelled during an asset fetch', async () => {
     let resolveBlob
     fetchSoundscapeBlob.mockReturnValue(

@@ -6,7 +6,65 @@ import {
   TextField,
 } from '@material-ui/core'
 import { useSoundscapeApi } from './api'
-import { range, rangeMax, rangeMin } from './model'
+import { rangeMax, rangeMin } from './model'
+import './soundscapes.css'
+
+const parseNumber = (text, integer) => {
+  const normalized = text.trim().replace(',', '.')
+  if (!normalized) return null
+  const value = Number(normalized)
+  return Number.isFinite(value) && (!integer || Number.isInteger(value))
+    ? value
+    : null
+}
+
+export const NumberField = ({
+  value,
+  onChange,
+  min = 0,
+  max,
+  step = 0.05,
+  integer = false,
+  onFocus,
+  onBlur,
+  ...props
+}) => {
+  const id = useRef(`soundscape-number-${Math.random().toString(36).slice(2)}`)
+  const [draft, setDraft] = useState(String(value ?? 0))
+  const focused = useRef(false)
+  useEffect(() => {
+    if (!focused.current) setDraft(String(value ?? 0))
+  }, [value])
+  return (
+    <TextField
+      {...props}
+      id={id.current}
+      type="text"
+      value={draft}
+      inputProps={{
+        min,
+        max,
+        step,
+        inputMode: integer ? 'numeric' : 'decimal',
+      }}
+      onFocus={(event) => {
+        focused.current = true
+        onFocus?.(event)
+      }}
+      onChange={(event) => {
+        const text = event.target.value
+        setDraft(text)
+        const next = parseNumber(text, integer)
+        if (next !== null) onChange(next)
+      }}
+      onBlur={(event) => {
+        focused.current = false
+        setDraft(String(value ?? 0))
+        onBlur?.(event)
+      }}
+    />
+  )
+}
 
 export const RangeField = ({
   label,
@@ -16,41 +74,43 @@ export const RangeField = ({
   max,
   step = 0.05,
 }) => {
-  const [random, setRandom] = useState(Array.isArray(value))
-  useEffect(() => setRandom(Array.isArray(value)), [value])
+  const isRange = Array.isArray(value)
+  const [random, setRandom] = useState(isRange)
+  useEffect(() => setRandom(isRange), [isRange])
   const minimum = rangeMin(value)
   const maximum = rangeMax(value)
-  const update = (nextMin, nextMax) => onChange(range(nextMin, nextMax))
+  const update = (nextMin, nextMax) =>
+    onChange(random ? [nextMin, nextMax] : nextMin)
   return (
-    <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8 }}>
-      <TextField
-        type="number"
-        label={random ? `${label} min` : label}
-        value={minimum}
-        inputProps={{ min, max, step }}
-        onChange={(event) =>
-          update(
-            Number(event.target.value),
-            random ? maximum : Number(event.target.value),
-          )
-        }
-      />
-      {random && (
-        <TextField
-          type="number"
-          label={`${label} max`}
-          value={maximum}
-          inputProps={{ min, max, step }}
-          onChange={(event) => update(minimum, Number(event.target.value))}
+    <div className="range-field">
+      <div className="range-field__inputs">
+        <NumberField
+          label={random ? `${label} min` : label}
+          value={minimum}
+          min={min}
+          max={max}
+          step={step}
+          onChange={(next) => update(next, random ? maximum : next)}
         />
-      )}
+        {random && (
+          <NumberField
+            label={`${label} max`}
+            value={maximum}
+            min={min}
+            max={max}
+            step={step}
+            onChange={(next) => update(minimum, next)}
+          />
+        )}
+      </div>
       <FormControlLabel
         control={
           <Checkbox
             checked={random}
             onChange={(event) => {
-              setRandom(event.target.checked)
-              update(minimum, event.target.checked ? maximum : minimum)
+              const enabled = event.target.checked
+              setRandom(enabled)
+              onChange(enabled ? [minimum, maximum] : minimum)
             }}
           />
         }
@@ -131,8 +191,8 @@ export const SoundPicker = ({
   }, [catalog, kind, remote])
   const selectedId = value?.asset || value?.pool || ''
   return (
-    <div style={{ minWidth: 260, flex: 1 }}>
-      <div style={{ display: 'flex', gap: 8 }}>
+    <div className="sound-picker">
+      <div className="sound-picker__search">
         {allowPools && (
           <TextField
             select

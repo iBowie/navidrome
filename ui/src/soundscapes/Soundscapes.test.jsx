@@ -1,7 +1,8 @@
 import React from 'react'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ImportDialog } from './Soundscapes'
+import { MemoryRouter } from 'react-router-dom'
+import Soundscapes, { ImportDialog } from './Soundscapes'
 import { importArchive } from './api'
 
 const { api } = vi.hoisted(() => ({
@@ -49,6 +50,21 @@ const chooseArchive = async () => {
   })
   fireEvent.click(screen.getByRole('button', { name: 'Import' }))
 }
+
+describe('soundscape pages', () => {
+  afterEach(cleanup)
+
+  it('links to a separate sound library instead of using a section dropdown', () => {
+    render(
+      <MemoryRouter>
+        <Soundscapes />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByRole('button', { name: 'Sound library' })).toBeTruthy()
+    expect(screen.queryByText('Soundscapes section')).toBeNull()
+  })
+})
 
 describe('soundscape import wizard', () => {
   afterEach(() => {

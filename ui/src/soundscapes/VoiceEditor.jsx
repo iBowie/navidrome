@@ -13,10 +13,12 @@ import ArrowDownwardIcon from '@material-ui/icons/ArrowDownward'
 import ArrowUpwardIcon from '@material-ui/icons/ArrowUpward'
 import DeleteIcon from '@material-ui/icons/Delete'
 import PlayArrowIcon from '@material-ui/icons/PlayArrow'
+import StopIcon from '@material-ui/icons/Stop'
 import { useGetMany } from 'react-admin'
 import { EntityPicker } from '../librarydata/EntityPicker'
-import { RangeField, SoundPicker } from './fields'
+import { NumberField, RangeField, SoundPicker } from './fields'
 import { moveItem } from './model'
+import './soundscapes.css'
 
 const TriggerFields = ({ voice, update }) => (
   <>
@@ -43,7 +45,9 @@ const SpatialFields = ({ voice, update }) => (
     <TextField
       select
       label="Position"
-      value={voice.spatial?.mode || 'omni'}
+      value={
+        voice.spatial?.mode || (voice.kind === 'ambient' ? 'omni' : 'stereo')
+      }
       onChange={(event) =>
         update({
           spatial:
@@ -56,12 +60,13 @@ const SpatialFields = ({ voice, update }) => (
       <MenuItem value="omni">Unmodified stereo / omni</MenuItem>
       <MenuItem value="stereo">Stereo pan</MenuItem>
     </TextField>
-    {voice.spatial?.mode === 'stereo' && (
+    {(voice.spatial?.mode || (voice.kind === 'ambient' ? 'omni' : 'stereo')) ===
+      'stereo' && (
       <RangeField
         label="Pan"
         min={-1}
         max={1}
-        value={voice.spatial.pan ?? 0}
+        value={voice.spatial?.pan ?? 0}
         onChange={(pan) => update({ spatial: { ...voice.spatial, pan } })}
       />
     )}
@@ -86,9 +91,13 @@ const ScriptEditor = ({ voice, update, catalog, errors, prefix }) => {
   return (
     <div>
       {voice.scenarios.map((scenario, scenarioIndex) => (
-        <Card key={scenarioIndex} variant="outlined" style={{ marginTop: 12 }}>
+        <Card
+          key={scenarioIndex}
+          variant="outlined"
+          className="script-scenario"
+        >
           <CardContent>
-            <div style={{ display: 'flex', gap: 12 }}>
+            <div className="script-scenario__header">
               <TextField
                 label="Scenario name"
                 value={scenario.name}
@@ -96,16 +105,11 @@ const ScriptEditor = ({ voice, update, catalog, errors, prefix }) => {
                   updateScenario(scenarioIndex, { name: event.target.value })
                 }
               />
-              <TextField
-                type="number"
+              <NumberField
                 label="Weight"
-                value={scenario.weight}
-                inputProps={{ min: 0.01 }}
-                onChange={(event) =>
-                  updateScenario(scenarioIndex, {
-                    weight: Number(event.target.value),
-                  })
-                }
+                value={scenario.weight ?? 1}
+                min={0.01}
+                onChange={(weight) => updateScenario(scenarioIndex, { weight })}
               />
               <IconButton
                 aria-label="Delete scenario"
@@ -126,16 +130,7 @@ const ScriptEditor = ({ voice, update, catalog, errors, prefix }) => {
               </p>
             )}
             {scenario.steps.map((step, stepIndex) => (
-              <div
-                key={stepIndex}
-                style={{
-                  display: 'flex',
-                  flexWrap: 'wrap',
-                  gap: 12,
-                  marginTop: 16,
-                  alignItems: 'center',
-                }}
-              >
+              <div key={stepIndex} className="script-step">
                 <TextField
                   select
                   label="Operation"
@@ -190,14 +185,14 @@ const ScriptEditor = ({ voice, update, catalog, errors, prefix }) => {
                     />
                     <RangeField
                       label="Gain override"
-                      value={step.gain ?? voice.gain}
+                      value={step.gain ?? voice.gain ?? 1}
                       onChange={(gain) =>
                         updateStep(scenarioIndex, stepIndex, { gain })
                       }
                     />
                     <RangeField
                       label="Pitch override"
-                      value={step.pitch ?? voice.pitch}
+                      value={step.pitch ?? voice.pitch ?? 1}
                       min={0.01}
                       onChange={(pitch) =>
                         updateStep(scenarioIndex, stepIndex, { pitch })
@@ -205,40 +200,42 @@ const ScriptEditor = ({ voice, update, catalog, errors, prefix }) => {
                     />
                   </>
                 )}
-                <IconButton
-                  aria-label="Move step up"
-                  disabled={stepIndex === 0}
-                  onClick={() =>
-                    updateScenario(scenarioIndex, {
-                      steps: moveItem(scenario.steps, stepIndex, -1),
-                    })
-                  }
-                >
-                  <ArrowUpwardIcon />
-                </IconButton>
-                <IconButton
-                  aria-label="Move step down"
-                  disabled={stepIndex === scenario.steps.length - 1}
-                  onClick={() =>
-                    updateScenario(scenarioIndex, {
-                      steps: moveItem(scenario.steps, stepIndex, 1),
-                    })
-                  }
-                >
-                  <ArrowDownwardIcon />
-                </IconButton>
-                <IconButton
-                  aria-label="Delete step"
-                  onClick={() =>
-                    updateScenario(scenarioIndex, {
-                      steps: scenario.steps.filter(
-                        (_, index) => index !== stepIndex,
-                      ),
-                    })
-                  }
-                >
-                  <DeleteIcon />
-                </IconButton>
+                <div className="script-step__actions">
+                  <IconButton
+                    aria-label="Move step up"
+                    disabled={stepIndex === 0}
+                    onClick={() =>
+                      updateScenario(scenarioIndex, {
+                        steps: moveItem(scenario.steps, stepIndex, -1),
+                      })
+                    }
+                  >
+                    <ArrowUpwardIcon />
+                  </IconButton>
+                  <IconButton
+                    aria-label="Move step down"
+                    disabled={stepIndex === scenario.steps.length - 1}
+                    onClick={() =>
+                      updateScenario(scenarioIndex, {
+                        steps: moveItem(scenario.steps, stepIndex, 1),
+                      })
+                    }
+                  >
+                    <ArrowDownwardIcon />
+                  </IconButton>
+                  <IconButton
+                    aria-label="Delete step"
+                    onClick={() =>
+                      updateScenario(scenarioIndex, {
+                        steps: scenario.steps.filter(
+                          (_, index) => index !== stepIndex,
+                        ),
+                      })
+                    }
+                  >
+                    <DeleteIcon />
+                  </IconButton>
+                </div>
               </div>
             ))}
             <Button
@@ -299,7 +296,7 @@ const MusicEditor = ({ voice, update, catalog, error }) => {
       {voice.tracks.map((track, index) => (
         <div
           key={`${track.asset || track.song}-${index}`}
-          style={{ display: 'flex', alignItems: 'center', gap: 8 }}
+          className="music-track"
         >
           <span style={{ flex: 1 }}>
             {index + 1}. {name(track)}
@@ -331,14 +328,7 @@ const MusicEditor = ({ voice, update, catalog, error }) => {
         </div>
       ))}
       {error && <p role="alert">{error}</p>}
-      <div
-        style={{
-          display: 'flex',
-          gap: 12,
-          alignItems: 'flex-end',
-          marginTop: 12,
-        }}
-      >
+      <div className="music-editor__add">
         <SoundPicker
           catalog={catalog}
           allowPools={false}
@@ -356,14 +346,7 @@ const MusicEditor = ({ voice, update, catalog, error }) => {
           Add asset
         </Button>
       </div>
-      <div
-        style={{
-          display: 'flex',
-          gap: 12,
-          alignItems: 'flex-end',
-          marginTop: 12,
-        }}
-      >
+      <div className="music-editor__add">
         <EntityPicker
           resource="song"
           label="Navidrome song"
@@ -374,25 +357,27 @@ const MusicEditor = ({ voice, update, catalog, error }) => {
           }}
         />
       </div>
-      <TextField
-        select
-        label="Order"
-        value={voice.order}
-        onChange={(event) => update({ order: event.target.value })}
-      >
-        <MenuItem value="sequential">Sequential</MenuItem>
-        <MenuItem value="shuffle">Shuffle</MenuItem>
-      </TextField>
-      <RangeField
-        label="Gap (seconds)"
-        value={voice.gapSeconds ?? 0}
-        onChange={(gapSeconds) => update({ gapSeconds })}
-      />
-      <RangeField
-        label="Fade (seconds)"
-        value={voice.fadeSeconds ?? 0}
-        onChange={(fadeSeconds) => update({ fadeSeconds })}
-      />
+      <div className="voice-form__grid music-editor__settings">
+        <TextField
+          select
+          label="Order"
+          value={voice.order || 'sequential'}
+          onChange={(event) => update({ order: event.target.value })}
+        >
+          <MenuItem value="sequential">Sequential</MenuItem>
+          <MenuItem value="shuffle">Shuffle</MenuItem>
+        </TextField>
+        <RangeField
+          label="Gap (seconds)"
+          value={voice.gapSeconds ?? 0}
+          onChange={(gapSeconds) => update({ gapSeconds })}
+        />
+        <RangeField
+          label="Fade (seconds)"
+          value={voice.fadeSeconds ?? 0}
+          onChange={(fadeSeconds) => update({ fadeSeconds })}
+        />
+      </div>
     </div>
   )
 }
@@ -404,6 +389,8 @@ const VoiceEditor = ({
   onRemove,
   catalog,
   onPreview,
+  onStopPreview,
+  previewing,
   errors,
 }) => {
   const [advanced, setAdvanced] = useState(false)
@@ -412,97 +399,122 @@ const VoiceEditor = ({
   const update = (patch) => onChange(index, { ...voice, ...patch })
   const prefix = `voice-${index}`
   return (
-    <Card variant="outlined" style={{ marginTop: 12 }}>
+    <Card className="voice-editor">
       <CardContent>
-        <div
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            gap: 12,
-            alignItems: 'center',
-          }}
-        >
+        <div className="voice-editor__header">
           <TextField
+            className="voice-editor__key"
             label="Stable voice key"
             required
             value={voice.key}
             error={!!errors[`${prefix}-key`]}
-            helperText={errors[`${prefix}-key`]}
+            helperText={
+              errors[`${prefix}-key`] ||
+              'Stable identity used when scene changes are applied'
+            }
             onChange={(event) => update({ key: event.target.value })}
           />
-          <IconButton
-            aria-label={`Preview ${voice.key}`}
-            onClick={() => onPreview(voice.key)}
-          >
-            <PlayArrowIcon />
-          </IconButton>
-          <IconButton
-            aria-label={`Delete ${voice.key}`}
-            onClick={() => onRemove(index)}
-          >
-            <DeleteIcon />
-          </IconButton>
+          <div className="voice-editor__actions">
+            <IconButton
+              aria-label={
+                previewing
+                  ? `Stop preview ${voice.key}`
+                  : `Preview ${voice.key}`
+              }
+              onClick={() =>
+                previewing ? onStopPreview() : onPreview(voice.key)
+              }
+            >
+              {previewing ? <StopIcon /> : <PlayArrowIcon />}
+            </IconButton>
+            <IconButton
+              aria-label={`Delete ${voice.key}`}
+              onClick={() => onRemove(index)}
+            >
+              <DeleteIcon />
+            </IconButton>
+          </div>
         </div>
         {errors[prefix] && <p role="alert">{errors[prefix]}</p>}
         {['ambient', 'oneShot'].includes(voice.kind) && (
-          <SoundPicker
-            catalog={catalog}
-            value={voice.sound}
-            onChange={(sound) => update({ sound })}
-            error={errors[`${prefix}-sound`]}
-          />
-        )}
-        <div
-          style={{ display: 'flex', flexWrap: 'wrap', gap: 16, marginTop: 12 }}
-        >
-          <RangeField
-            label="Gain"
-            value={voice.gain ?? 1}
-            onChange={(gain) => update({ gain })}
-          />
-          {voice.kind !== 'music' && (
-            <SpatialFields voice={voice} update={update} />
-          )}
-          {['oneShot', 'script'].includes(voice.kind) && (
-            <>
-              <RangeField
-                label="Pitch"
-                value={voice.pitch ?? 1}
-                min={0.01}
-                onChange={(pitch) => update({ pitch })}
-              />
-              <TriggerFields voice={voice} update={update} />
-            </>
-          )}
-        </div>
-        {voice.kind === 'oneShot' && (
-          <>
-            <TextField
-              type="number"
-              label="Maximum concurrent sounds"
-              value={voice.maxConcurrent}
-              inputProps={{ min: 1, max: 64 }}
-              onChange={(event) =>
-                update({ maxConcurrent: Number(event.target.value) })
-              }
+          <section className="voice-form__section">
+            <h3>Sound</h3>
+            <SoundPicker
+              catalog={catalog}
+              value={voice.sound}
+              onChange={(sound) => update({ sound })}
+              error={errors[`${prefix}-sound`]}
             />
-            <TextField
-              select
-              label="Overlap"
-              value={voice.overlap}
-              onChange={(event) => update({ overlap: event.target.value })}
-            >
-              <MenuItem value="skip">Skip new event</MenuItem>
-              <MenuItem value="replace">Replace oldest event</MenuItem>
-            </TextField>
-          </>
+          </section>
         )}
+        <section className="voice-form__section">
+          <h3>Mix and timing</h3>
+          <div className="voice-form__grid">
+            <RangeField
+              label="Gain"
+              value={voice.gain ?? 1}
+              onChange={(gain) => update({ gain })}
+            />
+            {voice.kind !== 'music' && (
+              <SpatialFields voice={voice} update={update} />
+            )}
+            {['oneShot', 'script'].includes(voice.kind) && (
+              <>
+                <RangeField
+                  label="Pitch"
+                  value={voice.pitch ?? 1}
+                  min={0.01}
+                  onChange={(pitch) => update({ pitch })}
+                />
+                <TriggerFields voice={voice} update={update} />
+              </>
+            )}
+          </div>
+          {voice.kind === 'oneShot' && (
+            <div className="voice-form__grid music-editor__settings">
+              <NumberField
+                integer
+                label="Maximum concurrent sounds"
+                value={voice.maxConcurrent ?? 1}
+                min={1}
+                max={64}
+                step={1}
+                onChange={(maxConcurrent) => update({ maxConcurrent })}
+              />
+              <TextField
+                select
+                label="Overlap"
+                value={voice.overlap || 'skip'}
+                onChange={(event) => update({ overlap: event.target.value })}
+              >
+                <MenuItem value="skip">Skip new event</MenuItem>
+                <MenuItem value="replace">Replace oldest event</MenuItem>
+              </TextField>
+            </div>
+          )}
+          {['oneShot', 'music'].includes(voice.kind) && (
+            <div className="voice-form__options">
+              <FormControlLabel
+                control={
+                  <Checkbox
+                    checked={!!voice.avoidImmediateRepeat}
+                    onChange={(event) =>
+                      update({ avoidImmediateRepeat: event.target.checked })
+                    }
+                  />
+                }
+                label="Avoid immediate repeats"
+              />
+            </div>
+          )}
+        </section>
         {voice.kind === 'script' && (
-          <>
+          <section className="voice-form__section">
+            <h3>Scenarios</h3>
             <TextField
               select
               label="Pan scope"
-              value={voice.positionScope}
+              value={voice.positionScope || 'sequence'}
               onChange={(event) =>
                 update({ positionScope: event.target.value })
               }
@@ -519,63 +531,55 @@ const VoiceEditor = ({
               errors={errors}
               prefix={prefix}
             />
-          </>
+          </section>
         )}
         {voice.kind === 'music' && (
-          <MusicEditor
-            voice={voice}
-            update={update}
-            catalog={catalog}
-            error={errors[`${prefix}-tracks`]}
-          />
-        )}
-        {['oneShot', 'music'].includes(voice.kind) && (
-          <FormControlLabel
-            control={
-              <Checkbox
-                checked={!!voice.avoidImmediateRepeat}
-                onChange={(event) =>
-                  update({ avoidImmediateRepeat: event.target.checked })
-                }
-              />
-            }
-            label="Avoid immediate repeats"
-          />
-        )}
-        <Button
-          onClick={() => {
-            setAdvanced(!advanced)
-            setJson(JSON.stringify(voice, null, 2))
-          }}
-        >
-          Advanced JSON
-        </Button>
-        {advanced && (
-          <div>
-            <TextField
-              fullWidth
-              multiline
-              minRows={8}
-              label="Voice JSON"
-              value={json}
-              onChange={(event) => setJson(event.target.value)}
+          <section className="voice-form__section">
+            <h3>Music tracks</h3>
+            <MusicEditor
+              voice={voice}
+              update={update}
+              catalog={catalog}
+              error={errors[`${prefix}-tracks`]}
             />
-            {jsonError && <p role="alert">{jsonError}</p>}
-            <Button
-              onClick={() => {
-                try {
-                  const parsed = JSON.parse(json)
-                  onChange(index, parsed)
-                  setJsonError('')
-                } catch (error) {
-                  setJsonError(error.message)
-                }
-              }}
-            >
-              Apply JSON
-            </Button>
-          </div>
+          </section>
         )}
+        <section className="voice-form__section">
+          <Button
+            onClick={() => {
+              setAdvanced(!advanced)
+              setJson(JSON.stringify(voice, null, 2))
+            }}
+          >
+            Advanced JSON
+          </Button>
+          {advanced && (
+            <div>
+              <TextField
+                fullWidth
+                multiline
+                minRows={8}
+                label="Voice JSON"
+                value={json}
+                onChange={(event) => setJson(event.target.value)}
+              />
+              {jsonError && <p role="alert">{jsonError}</p>}
+              <Button
+                onClick={() => {
+                  try {
+                    const parsed = JSON.parse(json)
+                    onChange(index, parsed)
+                    setJsonError('')
+                  } catch (error) {
+                    setJsonError(error.message)
+                  }
+                }}
+              >
+                Apply JSON
+              </Button>
+            </div>
+          )}
+        </section>
       </CardContent>
     </Card>
   )
