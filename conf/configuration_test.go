@@ -76,6 +76,20 @@ var _ = Describe("Configuration", func() {
 		})
 	})
 
+	Describe("soundscape folder", func() {
+		It("defaults to a soundscapes directory below DataFolder", func() {
+			conf.Load(true)
+			Expect(conf.Server().SoundscapeFolder.String()).To(Equal(filepath.Join(conf.Server().DataFolder.String(), "soundscapes")))
+		})
+
+		It("accepts an explicit directory", func() {
+			custom := filepath.Join(GinkgoT().TempDir(), "shared-scenes")
+			viper.Set("soundscapefolder", custom)
+			conf.Load(true)
+			Expect(conf.Server().SoundscapeFolder.String()).To(Equal(custom))
+		})
+	})
+
 	Describe("ValidateURL", func() {
 		It("accepts a valid http URL", func() {
 			fn := conf.ValidateURL("TestOption", "http://example.com/path")

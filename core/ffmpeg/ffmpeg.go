@@ -43,6 +43,7 @@ type AudioProbeResult struct {
 	SampleRate int    `json:"sampleRate"`
 	BitDepth   int    `json:"bitDepth"`
 	Channels   int    `json:"channels"`
+	DurationMs int64  `json:"durationMs"`
 }
 
 type FFmpeg interface {
@@ -234,7 +235,8 @@ type probeOutput struct {
 }
 
 type probeFormat struct {
-	BitRate string `json:"bit_rate"`
+	BitRate  string `json:"bit_rate"`
+	Duration string `json:"duration"`
 }
 
 type probeStream struct {
@@ -288,6 +290,9 @@ func parseProbeOutput(data []byte) (*AudioProbeResult, error) {
 		if result.BitRate == 0 && output.Format.BitRate != "" {
 			bps, _ := strconv.Atoi(output.Format.BitRate)
 			result.BitRate = bps / 1000
+		}
+		if seconds, err := strconv.ParseFloat(output.Format.Duration, 64); err == nil && seconds > 0 {
+			result.DurationMs = int64(seconds * 1000)
 		}
 
 		return result, nil

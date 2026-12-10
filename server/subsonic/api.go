@@ -14,12 +14,14 @@ import (
 	"github.com/navidrome/navidrome/core"
 	"github.com/navidrome/navidrome/core/artwork"
 	"github.com/navidrome/navidrome/core/external"
+	"github.com/navidrome/navidrome/core/ffmpeg"
 	lyricssvc "github.com/navidrome/navidrome/core/lyrics"
 	"github.com/navidrome/navidrome/core/metrics"
 	"github.com/navidrome/navidrome/core/playback"
 	playlistsvc "github.com/navidrome/navidrome/core/playlists"
 	"github.com/navidrome/navidrome/core/scrobbler"
 	sonicsvc "github.com/navidrome/navidrome/core/sonic"
+	"github.com/navidrome/navidrome/core/soundscapes"
 	"github.com/navidrome/navidrome/core/stream"
 	"github.com/navidrome/navidrome/log"
 	"github.com/navidrome/navidrome/model"
@@ -54,6 +56,7 @@ type Router struct {
 	lyrics            lyricssvc.Lyrics
 	transcodeDecision stream.TranscodeDecider
 	sonic             *sonicsvc.Sonic
+	soundscapes       *soundscapes.Service
 	connect           *connectHub
 	rooms             *roomHub
 }
@@ -81,6 +84,7 @@ func New(ds model.DataStore, artwork artwork.Artwork, streamer stream.MediaStrea
 		lyrics:            lyrics,
 		transcodeDecision: transcodeDecision,
 		sonic:             sonic,
+		soundscapes:       soundscapes.NewService(ds, soundscapes.NewStore(conf.Server().SoundscapeFolder.String()), ffmpeg.New()),
 		connect:           newConnectHub(),
 		rooms:             newRoomHub(),
 	}
@@ -213,6 +217,12 @@ func (api *Router) routes() http.Handler {
 		r.Group(func(r chi.Router) {
 			hr(r, "saveAvatar", api.SaveAvatar)
 			hr(r, "deleteAvatar", api.DeleteAvatar)
+		})
+		r.Group(func(r chi.Router) {
+			hr(r, "getSoundscapes", api.GetSoundscapes)
+			hr(r, "getSoundscape", api.GetSoundscape)
+			hr(r, "getSoundscapeCover", api.GetSoundscapeCover)
+			hr(r, "getSoundscapeAsset", api.GetSoundscapeAsset)
 		})
 		r.Group(func(r chi.Router) {
 			hr(r, "getTypes", api.GetTypes)

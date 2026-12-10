@@ -39,6 +39,7 @@ type Options struct {
 	MusicFolder                     string
 	DataFolder                      Dir
 	CacheFolder                     Dir
+	SoundscapeFolder                Dir
 	DbPath                          string
 	LogLevel                        string
 	LogFile                         string
@@ -379,6 +380,9 @@ func Load(noConfigDump bool) {
 
 	if s.CacheFolder.String() == "" {
 		s.CacheFolder = NewDir(filepath.Join(s.DataFolder.String(), "cache"))
+	}
+	if s.SoundscapeFolder.String() == "" {
+		s.SoundscapeFolder = NewDir(filepath.Join(s.DataFolder.String(), "soundscapes"))
 	}
 
 	if s.Plugins.Enabled {
@@ -984,6 +988,7 @@ func hasNDEnvVars() bool {
 func setViperDefaults() {
 	viper.SetDefault("musicfolder", filepath.Join(".", "music"))
 	viper.SetDefault("cachefolder", "")
+	viper.SetDefault("soundscapefolder", "")
 	viper.SetDefault("datafolder", ".")
 	viper.SetDefault("loglevel", "info")
 	viper.SetDefault("logfile", "")

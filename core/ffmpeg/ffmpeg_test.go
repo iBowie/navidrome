@@ -410,14 +410,15 @@ var _ = Describe("ffmpeg", func() {
 				`"codec_type":"audio","sample_fmt":"s16","sample_rate":"44100","channels":2,` +
 				`"channel_layout":"stereo","bits_per_sample":0,"bits_per_raw_sample":"16"},` +
 				`{"index":1,"codec_name":"mjpeg","codec_type":"video","profile":"Baseline"}],` +
-				`"format":{"bit_rate":"906900"}}`)
+				`"format":{"bit_rate":"906900","duration":"93.456"}}`)
 			result, err := parseProbeOutput(data)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(result.Codec).To(Equal("flac"))
 			Expect(result.SampleRate).To(Equal(44100))
 			Expect(result.BitDepth).To(Equal(16)) // from bits_per_raw_sample
 			Expect(result.BitRate).To(Equal(906)) // format-level: 906900 bps -> 906 kbps
-			Expect(result.Profile).To(BeEmpty())  // no profile field in real output
+			Expect(result.DurationMs).To(Equal(int64(93456)))
+			Expect(result.Profile).To(BeEmpty()) // no profile field in real output
 		})
 
 		It("parses Opus with format-level bit_rate fallback (real ffprobe output)", func() {
