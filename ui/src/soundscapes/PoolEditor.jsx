@@ -16,11 +16,20 @@ import ArrowDownwardIcon from '@material-ui/icons/ArrowDownward'
 import ArrowUpwardIcon from '@material-ui/icons/ArrowUpward'
 import DeleteIcon from '@material-ui/icons/Delete'
 import PlayArrowIcon from '@material-ui/icons/PlayArrow'
-import { RangeField, TagsField } from './fields'
+import { RangeField, SoundPicker, TagsField } from './fields'
 import { moveItem } from './model'
 
-const PoolEditor = ({ pool, assets, onChange, onSave, onPreview, saving }) => {
+const PoolEditor = ({
+  pool,
+  assets,
+  onChange,
+  onSave,
+  onPreview,
+  saving,
+  error,
+}) => {
   const [defaults, setDefaults] = useState(false)
+  const [variant, setVariant] = useState(null)
   if (!pool) return null
   const update = (patch) => onChange({ ...pool, ...patch })
   const updateAsset = (index, patch) =>
@@ -38,7 +47,7 @@ const PoolEditor = ({ pool, assets, onChange, onSave, onPreview, saving }) => {
           <Button
             variant="contained"
             color="primary"
-            disabled={saving}
+            disabled={saving || !pool.name?.trim() || pool.assets.length === 0}
             onClick={onSave}
           >
             {saving ? 'Saving…' : 'Save pool'}
@@ -46,6 +55,7 @@ const PoolEditor = ({ pool, assets, onChange, onSave, onPreview, saving }) => {
         }
       />
       <CardContent>
+        {error && <p role="alert">{error}</p>}
         <TextField
           fullWidth
           required
@@ -134,6 +144,31 @@ const PoolEditor = ({ pool, assets, onChange, onSave, onPreview, saving }) => {
             ))}
           </TableBody>
         </Table>
+        {pool.assets.length === 0 && (
+          <p role="status">
+            Add at least one sound variant before saving the pool.
+          </p>
+        )}
+        <div style={{ display: 'flex', alignItems: 'flex-end', gap: 12 }}>
+          <SoundPicker
+            catalog={{ assets, pools: [] }}
+            allowPools={false}
+            value={variant}
+            onChange={setVariant}
+            label="Sound variant"
+          />
+          <Button
+            disabled={!variant}
+            onClick={() => {
+              update({
+                assets: [...pool.assets, { asset: variant.asset, weight: 1 }],
+              })
+              setVariant(null)
+            }}
+          >
+            Add variant
+          </Button>
+        </div>
         <Button onClick={() => setDefaults(!defaults)}>
           Default voice settings
         </Button>

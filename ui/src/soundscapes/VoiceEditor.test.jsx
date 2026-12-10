@@ -4,7 +4,18 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import VoiceEditor from './VoiceEditor'
 import { newVoice } from './model'
 
-vi.mock('react-admin', () => ({ useGetMany: () => ({ data: [] }) }))
+vi.mock('react-admin', () => ({
+  useGetMany: () => ({
+    data: [undefined, { id: 'other-song', title: 'Other' }],
+  }),
+}))
+vi.mock('./api', () => ({
+  useSoundscapeApi: () => ({
+    listAssets: vi.fn().mockResolvedValue({ items: [] }),
+    listPools: vi.fn().mockResolvedValue({ items: [] }),
+  }),
+}))
+vi.mock('../librarydata/EntityPicker', () => ({ EntityPicker: () => null }))
 
 describe('VoiceEditor script rows', () => {
   afterEach(cleanup)
@@ -60,5 +71,21 @@ describe('VoiceEditor script rows', () => {
       name: 'Scenario 2',
       weight: 1,
     })
+  })
+
+  it('renders saved music when the song query contains missing records', () => {
+    const voice = { ...newVoice('music'), tracks: [{ song: 'missing-song' }] }
+    render(
+      <VoiceEditor
+        voice={voice}
+        index={0}
+        onChange={vi.fn()}
+        onRemove={vi.fn()}
+        catalog={{ assets: [], pools: [] }}
+        onPreview={vi.fn()}
+        errors={{}}
+      />,
+    )
+    expect(screen.getByText(/Navidrome song: missing-song/)).toBeTruthy()
   })
 })

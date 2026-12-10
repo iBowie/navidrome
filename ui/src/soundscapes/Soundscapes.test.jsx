@@ -66,6 +66,7 @@ describe('soundscape import wizard', () => {
     api.commitImport.mockResolvedValue({
       id: 'job-1',
       state: 'complete',
+      progress: 100,
       sceneIds: ['scene-1'],
     })
     renderDialog()
@@ -88,6 +89,7 @@ describe('soundscape import wizard', () => {
     api.relinkImport.mockResolvedValue({
       id: 'job-1',
       state: 'complete',
+      progress: 100,
       sceneIds: ['scene-1'],
     })
     renderDialog()

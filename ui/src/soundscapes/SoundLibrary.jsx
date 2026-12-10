@@ -52,6 +52,7 @@ const SoundLibrary = ({ catalog, refreshCatalog, onNotice }) => {
   const [selected, setSelected] = useState([])
   const [editing, setEditing] = useState(null)
   const [pool, setPool] = useState(null)
+  const [poolError, setPoolError] = useState(null)
   const [usage, setUsage] = useState(null)
   const [usageByAsset, setUsageByAsset] = useState({})
   const [optimize, setOptimize] = useState(true)
@@ -202,6 +203,7 @@ const SoundLibrary = ({ catalog, refreshCatalog, onNotice }) => {
 
   const savePool = async () => {
     setSaving(true)
+    setPoolError(null)
     try {
       const saved = pool.id
         ? await api.updatePool(pool)
@@ -211,6 +213,7 @@ const SoundLibrary = ({ catalog, refreshCatalog, onNotice }) => {
       await refreshCatalog()
       onNotice('Pool saved')
     } catch (error) {
+      setPoolError(error.message)
       onNotice(error.message, 'error')
     } finally {
       setSaving(false)
@@ -623,7 +626,10 @@ const SoundLibrary = ({ catalog, refreshCatalog, onNotice }) => {
       </Dialog>
       <Dialog
         open={!!pool}
-        onClose={() => setPool(null)}
+        onClose={() => {
+          setPool(null)
+          setPoolError(null)
+        }}
         fullWidth
         maxWidth="lg"
       >
@@ -635,6 +641,7 @@ const SoundLibrary = ({ catalog, refreshCatalog, onNotice }) => {
             onSave={savePool}
             onPreview={preview.play}
             saving={saving}
+            error={poolError}
           />
         </DialogContent>
       </Dialog>

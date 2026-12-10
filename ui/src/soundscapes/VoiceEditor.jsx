@@ -281,7 +281,7 @@ const MusicEditor = ({ voice, update, catalog, error }) => {
   )
   const name = (track) => {
     if (track.song) {
-      const song = (songs || []).find((song) => song.id === track.song)
+      const song = (songs || []).find((song) => song?.id === track.song)
       return song
         ? `${song.title} — ${song.artist}`
         : `Navidrome song: ${track.song}`
