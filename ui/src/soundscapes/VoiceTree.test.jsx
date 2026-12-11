@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import VoiceTree from './VoiceTree'
 
 const voices = [
-  { key: 'weather.wind', kind: 'ambient' },
+  { key: 'weather.wind', name: 'Gentle wind', kind: 'ambient' },
   { key: 'wildlife.birds', kind: 'oneShot' },
   { key: 'rain', kind: 'ambient' },
 ]
@@ -24,7 +24,8 @@ describe('VoiceTree', () => {
     )
 
     expect(screen.getByText('weather')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Edit weather.wind' }))
+    expect(screen.getByText('Gentle wind')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Gentle wind' }))
     expect(onSelect).toHaveBeenLastCalledWith(0)
     fireEvent.click(screen.getByRole('button', { name: 'Edit rain' }))
     expect(onSelect).toHaveBeenLastCalledWith(2)

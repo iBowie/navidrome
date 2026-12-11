@@ -480,6 +480,13 @@ const VoiceEditor = ({
         <div className="voice-editor__header">
           <TextField
             className="voice-editor__key"
+            label="Display name"
+            value={voice.name || ''}
+            helperText="Listener-facing name; leave empty to use the key"
+            onChange={(event) => update({ name: event.target.value })}
+          />
+          <TextField
+            className="voice-editor__key"
             label="Stable voice key"
             required
             value={voice.key}
@@ -593,7 +600,7 @@ const VoiceEditor = ({
                     }
                   />
                 }
-                label="Avoid immediate repeats"
+                label={voice.kind === 'music' ? 'Play every track before repeating (shuffle)' : 'Avoid immediate repeats'}
               />
             </div>
           )}

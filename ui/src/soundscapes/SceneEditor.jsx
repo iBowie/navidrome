@@ -308,7 +308,7 @@ const SceneEditor = ({ id, catalog, onNotice, onSaved }) => {
               <div className="cover-editor__controls">
                 <input
                   type="file"
-                  accept="image/webp"
+                  accept=".jpg,.jpeg,.png,.gif,.webp,image/jpeg,image/png,image/gif,image/webp"
                   disabled={!scene.id || dirty}
                   onChange={async (event) => {
                     const file = event.target.files[0]

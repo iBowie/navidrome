@@ -4,6 +4,11 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"image"
+	"image/color"
+	"image/gif"
+	"image/jpeg"
+	"image/png"
 	"os"
 	"path/filepath"
 	"strings"
@@ -72,6 +77,30 @@ var _ = Describe("Soundscape service", func() {
 		Expect(json.Unmarshal([]byte(`[1,2,3]`), &value)).NotTo(Succeed())
 		Expect(json.Unmarshal([]byte(`[2,1]`), &value)).To(Succeed())
 		Expect(validateRange("gain", value, 0, false)).NotTo(Succeed())
+	})
+
+	It("transcodes JPEG, PNG, and GIF covers to WebP", func() {
+		picture := image.NewRGBA(image.Rect(0, 0, 2, 2))
+		picture.Set(0, 0, color.RGBA{R: 255, A: 255})
+		encoders := map[string]func(*bytes.Buffer) error{
+			"jpeg": func(output *bytes.Buffer) error { return jpeg.Encode(output, picture, nil) },
+			"png":  func(output *bytes.Buffer) error { return png.Encode(output, picture) },
+			"gif":  func(output *bytes.Buffer) error { return gif.Encode(output, picture, nil) },
+		}
+		for format, encode := range encoders {
+			var input bytes.Buffer
+			Expect(encode(&input)).To(Succeed(), format)
+			id := uuid.NewString()
+			Expect(store.SaveCover(id, &input)).To(Succeed(), format)
+			cover, _, err := store.OpenCover(id)
+			Expect(err).NotTo(HaveOccurred(), format)
+			header := make([]byte, 12)
+			_, err = cover.Read(header)
+			Expect(err).NotTo(HaveOccurred(), format)
+			Expect(cover.Close()).To(Succeed())
+			Expect(string(header[:4])).To(Equal("RIFF"), format)
+			Expect(string(header[8:])).To(Equal("WEBP"), format)
+		}
 	})
 
 	It("cleans interrupted uploads when the store is constructed", func() {

@@ -146,6 +146,7 @@ type Scene struct {
 
 type Voice struct {
 	Key                  string     `json:"key"`
+	Name                 string     `json:"name,omitempty"`
 	Kind                 string     `json:"kind"`
 	Sound                *SoundRef  `json:"sound,omitempty"`
 	Trigger              *Trigger   `json:"trigger,omitempty"`

@@ -38,11 +38,11 @@ const VoiceGroup = ({ name, node, selectedIndex, onSelect }) => (
           className="voice-tree__leaf"
           key={index}
           title={voice.key}
-          aria-label={`Edit ${voice.key || 'unnamed voice'}`}
+          aria-label={`Edit ${voice.name || voice.key || 'unnamed voice'}`}
           aria-pressed={selectedIndex === index}
           onClick={() => onSelect(index)}
         >
-          {label || 'Unnamed voice'}
+          {voice.name || label || 'Unnamed voice'}
         </button>
       ))}
     </div>
@@ -95,11 +95,11 @@ const VoiceTree = ({ voices, selectedIndex, onSelect, onAdd }) => (
                 className="voice-tree__leaf"
                 key={index}
                 title={voice.key}
-                aria-label={`Edit ${voice.key || 'unnamed voice'}`}
+                aria-label={`Edit ${voice.name || voice.key || 'unnamed voice'}`}
                 aria-pressed={selectedIndex === index}
                 onClick={() => onSelect(index)}
               >
-                {label || 'Unnamed voice'}
+                {voice.name || label || 'Unnamed voice'}
               </button>
             ))}
           </section>

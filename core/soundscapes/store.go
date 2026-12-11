@@ -7,6 +7,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"image"
+	_ "image/gif"
+	_ "image/jpeg"
+	_ "image/png"
 	"io"
 	"io/fs"
 	"os"
@@ -601,13 +605,24 @@ func (s *Store) SaveCover(id string, reader io.Reader) error {
 	if len(data) > int(MaxCoverBytes) {
 		return validationError("cover exceeds %d bytes", MaxCoverBytes)
 	}
-	if len(data) < 12 || string(data[:4]) != "RIFF" || string(data[8:12]) != "WEBP" {
-		return validationError("cover must be a WebP image")
+	var picture image.Image
+	if len(data) >= 12 && string(data[:4]) == "RIFF" && string(data[8:12]) == "WEBP" {
+		picture, err = webp.Decode(bytes.NewReader(data))
+	} else {
+		var format string
+		picture, format, err = image.Decode(bytes.NewReader(data))
+		if err == nil && format != "jpeg" && format != "png" && format != "gif" {
+			err = fmt.Errorf("unsupported image format %q", format)
+		}
 	}
-	if _, err := webp.Decode(bytes.NewReader(data)); err != nil {
-		return validationError("cover is not a valid WebP image")
+	if err != nil {
+		return validationError("cover must be a valid JPEG, PNG, GIF, or WebP image: %v", err)
 	}
-	return writeAtomic(s.path("covers", id, ".webp"), data, 0600)
+	var output bytes.Buffer
+	if err := webp.Encode(&output, picture, webp.Options{Quality: 85}); err != nil {
+		return err
+	}
+	return writeAtomic(s.path("covers", id, ".webp"), output.Bytes(), 0600)
 }
 
 func (s *Store) OpenCover(id string) (*os.File, fs.FileInfo, error) {

@@ -326,8 +326,13 @@ const Soundscapes = ({ sceneId, library = false }) => {
                     </Button>
                     <Button
                       onClick={async () => {
-                        await api.duplicateScene(scene.id)
-                        await refreshScenes()
+                        try {
+                          const copy = await api.duplicateScene(scene.id)
+                          await refreshScenes()
+                          history.push(`/soundscapes/scene/${copy.id}`)
+                        } catch (error) {
+                          onNotice(error.message, 'error')
+                        }
                       }}
                     >
                       Duplicate
