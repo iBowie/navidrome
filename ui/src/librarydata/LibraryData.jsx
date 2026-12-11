@@ -24,6 +24,7 @@ import httpClient from '../dataProvider/httpClient'
 import { lengthMismatch, linkWarnings } from './checks'
 import { EntityPicker } from './EntityPicker'
 import { KIND_NAME_FIELD } from './fields'
+import { measureLoop } from './loopRating'
 
 const useStyles = makeStyles((theme) => ({
   root: { margin: '1em' },
@@ -221,6 +222,38 @@ const LibraryData = () => {
     }
   }
 
+  // ── Loops: named A–B regions, with a measured join rating.
+  const [loopSource, setLoopSource] = useState(null)
+  const [loops, setLoops] = useState(null)
+  const [rating, setRating] = useState(-1)
+  useEffect(() => {
+    setLoops(null)
+    if (!loopSource) return
+    get('/api/librarydata/loops?ids=' + encodeURIComponent(loopSource.id))
+      .then((r) => setLoops(r.loops[loopSource.id] || []))
+      .catch((e) => notify('Could not load loops: ' + e.message, 'error'))
+  }, [loopSource, get])
+  const updateLoop = (i, patch) => setLoops(loops.map((loop, n) => (n === i ? { ...loop, ...patch, rating: undefined } : loop)))
+  const rate = async (i) => {
+    setRating(i)
+    try {
+      const value = await measureLoop(loopSource, loops[i].start, loops[i].end)
+      setLoops(loops.map((loop, n) => (n === i ? { ...loop, rating: value } : loop)))
+    } catch (e) {
+      notify('Could not rate the loop: ' + e.message, 'error')
+    } finally {
+      setRating(-1)
+    }
+  }
+  const saveLoops = async () => {
+    try {
+      await put('/api/librarydata/loops', { id: loopSource.id, loops: loops || [] })
+      notify('Loops saved')
+    } catch (e) {
+      notify('Could not save loops: ' + e.message, 'error')
+    }
+  }
+
   // ── Localization: pick an entity and language, edit the fields.
   const [locKind, setLocKind] = useState('songs')
   const [locEntity, setLocEntity] = useState(null)
@@ -372,6 +405,37 @@ const LibraryData = () => {
             <Button variant="contained" color="primary" disabled={links === null} onClick={saveLinks} style={{ marginTop: 8 }}>
               Save
             </Button>
+          </>
+        )}
+      </Section>
+
+      <Section title="Song loop regions">
+        <div className={classes.row}>
+          <EntityPicker resource="song" label="Song" value={loopSource} onPick={setLoopSource} />
+          <Button disabled={!loops} onClick={() => setLoops([...loops, { name: 'New loop', start: 0, end: Math.min(30, loopSource.duration) }])}>
+            Add region
+          </Button>
+        </div>
+        {loopSource && loops !== null && (
+          <>
+            <Table size="small">
+              <TableHead><TableRow><TableCell>Name</TableCell><TableCell>Start (seconds)</TableCell><TableCell>End (seconds)</TableCell><TableCell>Seamlessness</TableCell><TableCell /></TableRow></TableHead>
+              <TableBody>
+                {loops.map((loop, i) => (
+                  <TableRow key={i}>
+                    <TableCell><TextField fullWidth value={loop.name} onChange={(e) => updateLoop(i, { name: e.target.value })} /></TableCell>
+                    <TableCell><TextField type="number" value={loop.start} onChange={(e) => updateLoop(i, { start: Number(e.target.value) })} inputProps={{ min: 0, step: 0.001 }} /></TableCell>
+                    <TableCell><TextField type="number" value={loop.end} onChange={(e) => updateLoop(i, { end: Number(e.target.value) })} inputProps={{ min: 0, step: 0.001 }} /></TableCell>
+                    <TableCell>
+                      {loop.rating === undefined ? 'Not rated' : `${loop.rating.toFixed(1)}%`}
+                      <Button size="small" disabled={rating >= 0 || !(loop.end > loop.start)} onClick={() => rate(i)}>{rating === i ? 'Measuring…' : 'Rate'}</Button>
+                    </TableCell>
+                    <TableCell><IconButton size="small" aria-label="delete loop" onClick={() => setLoops(loops.filter((_, n) => n !== i))}><DeleteIcon fontSize="small" /></IconButton></TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+            <Button variant="contained" color="primary" onClick={saveLoops} style={{ marginTop: 8 }}>Save</Button>
           </>
         )}
       </Section>

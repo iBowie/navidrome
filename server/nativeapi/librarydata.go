@@ -22,6 +22,8 @@ func (api *Router) addLibraryDataRoute(r chi.Router) {
 		r.Put("/types", putTypes)
 		r.Get("/links", getLinks)
 		r.Put("/links", putLinks)
+		r.Get("/loops", getLoops)
+		r.Put("/loops", putLoops)
 		r.Get("/localization", getLocalization)
 		r.Put("/localization", putLocalization)
 	})
@@ -84,6 +86,27 @@ func putLinks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := subsonic.WriteSongLinks(doc.ID, doc.Links); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	writeJSON(w, r, http.StatusOK, map[string]any{"status": "ok"})
+}
+
+func getLoops(w http.ResponseWriter, r *http.Request) {
+	ids := r.URL.Query()["ids"]
+	writeJSON(w, r, http.StatusOK, map[string]any{"loops": subsonic.ReadSongLoops(ids)})
+}
+
+func putLoops(w http.ResponseWriter, r *http.Request) {
+	var doc struct {
+		ID    string              `json:"id"`
+		Loops []subsonic.SongLoop `json:"loops"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 2<<20)).Decode(&doc); err != nil {
+		http.Error(w, "body must be {id, loops}: "+err.Error(), http.StatusBadRequest)
+		return
+	}
+	if err := subsonic.WriteSongLoops(doc.ID, doc.Loops); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
