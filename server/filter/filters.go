@@ -98,6 +98,10 @@ func SongsByAlbum(albumId string) Options {
 	})
 }
 
+func SongsByIDs(ids []string) Options {
+	return addDefaultFilters(Options{Filters: Eq{"media_file.id": ids}})
+}
+
 // SongsByArtistID matches media files where the artist participates as album or track artist, in
 // album order.
 func SongsByArtistID(artistId any) Options {
@@ -181,6 +185,28 @@ func AlbumsByGenre(genre string) Options {
 
 func SongsByGenre(genre string) Options {
 	return addDefaultFilters(Options{Sort: "name", Filters: persistence.SongGenres.ByName(genre)})
+}
+
+func SongsByTags(genres, moods []string) Options {
+	filters := And{}
+	if len(genres) > 0 {
+		filters = append(filters, persistence.SongsByTagValues(model.TagGenre, genres))
+	}
+	if len(moods) > 0 {
+		filters = append(filters, persistence.SongsByTagValues(model.TagMood, moods))
+	}
+	return addDefaultFilters(Options{Sort: "name", Filters: filters})
+}
+
+func AlbumsByTags(genres, moods []string) Options {
+	filters := And{}
+	if len(genres) > 0 {
+		filters = append(filters, persistence.AlbumsByTagValues(model.TagGenre, genres))
+	}
+	if len(moods) > 0 {
+		filters = append(filters, persistence.AlbumsByTagValues(model.TagMood, moods))
+	}
+	return addDefaultFilters(Options{Sort: "name", Filters: filters})
 }
 
 // ByAlbumID matches media files belonging to any of the given albums.

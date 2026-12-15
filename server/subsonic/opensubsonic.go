@@ -27,6 +27,7 @@ func (api *Router) GetOpenSubsonicExtensions(_ *http.Request) (*responses.Subson
 		{Name: "bowProfile", Versions: []int32{1}},
 		{Name: "bowRoom", Versions: []int32{1}},
 		{Name: "bowSoundscapes", Versions: []int32{1}},
+		{Name: "bowTags", Versions: []int32{1}},
 	}
 	if api.sonic != nil && api.sonic.HasProvider() {
 		extensions = append(extensions, responses.OpenSubsonicExtension{

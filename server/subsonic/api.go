@@ -231,6 +231,12 @@ func (api *Router) routes() http.Handler {
 			hr(r.With(adminOnly), "saveSongLinks", api.SaveSongLinks)
 			hr(r, "getSongLoops", api.GetSongLoops)
 			hr(r.With(adminOnly), "saveSongLoops", api.SaveSongLoops)
+			hr(r, "getTags", api.GetTags)
+			hr(r, "getSongsByTags", api.GetSongsByTags)
+			hr(r, "getAlbumsByTags", api.GetAlbumsByTags)
+			hr(r, "getFavoriteTags", api.GetFavoriteTags)
+			hr(r, "getSmartDailyMix", api.GetSmartDailyMix)
+			hr(r, "getRadioSongs", api.GetRadioSongs)
 		})
 		r.Group(func(r chi.Router) {
 			hr(r, "listLocalization", api.ListLocalization)

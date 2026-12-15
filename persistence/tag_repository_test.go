@@ -134,6 +134,34 @@ var _ = Describe("TagRepository", func() {
 			Expect(err).ToNot(HaveOccurred())
 		})
 
+		It("should update mood counts alongside genre counts", func() {
+			calm := model.NewTag(model.TagMood, "calm")
+			tags := `{"mood":[{"id":"` + calm.ID + `","value":"calm"}]}`
+			db := GetDBXBuilder()
+			_, err := db.NewQuery("INSERT INTO album (id, name, library_id, tags) VALUES ('mood-album', 'Mood Album', 1, {:tags})").
+				Bind(dbx.Params{"tags": tags}).Execute()
+			Expect(err).NotTo(HaveOccurred())
+			_, err = db.NewQuery("INSERT INTO media_file (id, title, library_id, tags) VALUES ('mood-song', 'Mood Song', 1, {:tags})").
+				Bind(dbx.Params{"tags": tags}).Execute()
+			Expect(err).NotTo(HaveOccurred())
+			DeferCleanup(func() {
+				_, _ = db.NewQuery("DELETE FROM media_file WHERE id = 'mood-song'").Execute()
+				_, _ = db.NewQuery("DELETE FROM album WHERE id = 'mood-album'").Execute()
+			})
+
+			Expect(repo.UpdateCounts(ctx)).To(Succeed())
+			moods, err := repo.GetAll(ctx, model.TagMood)
+			Expect(err).NotTo(HaveOccurred())
+			for _, mood := range moods {
+				if mood.ID == calm.ID {
+					Expect(mood.AlbumCount).To(Equal(1))
+					Expect(mood.SongCount).To(Equal(1))
+					return
+				}
+			}
+			Fail("calm mood not found")
+		})
+
 		It("should handle albums with non-existent tag IDs in JSON gracefully", func() {
 			// Regression test for foreign key constraint error
 			// Create an album with tag IDs in JSON that don't exist in tag table

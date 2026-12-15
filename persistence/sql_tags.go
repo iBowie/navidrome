@@ -52,8 +52,8 @@ func marshalTags(tags model.Tags) (string, error) {
 }
 
 // indexedTagNames are the tag types materialized into the <table>_tags join tables, so filtering by
-// them is an index-backed semi-join instead of a per-row json_tree(tags) scan. Genre only for now.
-var indexedTagNames = []model.TagName{model.TagGenre}
+// them is an index-backed semi-join instead of a per-row json_tree(tags) scan.
+var indexedTagNames = []model.TagName{model.TagGenre, model.TagMood}
 
 // updateTags rewrites this item's <table>_tags rows from its in-memory tags, mirroring
 // updateParticipants (delete-then-insert in the same Put; JOIN to tag skips not-yet-saved ids).
@@ -105,6 +105,22 @@ func (g genreFilterDef) ByName(genre string) Sqlizer {
 		Join("tag on tag.id = jt.tag_id").
 		Where(And{Eq{"tag.tag_name": "genre"}, Like{"tag.tag_value": genre}}).ToSql()
 	return Expr(g.idCol+" IN ("+sub+")", args...)
+}
+
+// ByTagValues matches any exact value within one tag category. Callers combine categories with AND.
+func (g genreFilterDef) ByTagValues(name model.TagName, values []string) Sqlizer {
+	sub, args, _ := Select("jt." + g.joinCol).From(g.table + " jt").
+		Join("tag on tag.id = jt.tag_id").
+		Where(And{Eq{"tag.tag_name": name}, Eq{"tag.tag_value": values}}).ToSql()
+	return Expr(g.idCol+" IN ("+sub+")", args...)
+}
+
+func SongsByTagValues(name model.TagName, values []string) Sqlizer {
+	return SongGenres.ByTagValues(name, values)
+}
+
+func AlbumsByTagValues(name model.TagName, values []string) Sqlizer {
+	return AlbumGenres.ByTagValues(name, values)
 }
 
 // AlbumArtistsByGenreID matches album artists of albums tagged with any of the genre ids. It's a
