@@ -229,18 +229,26 @@ type ResolvedAsset struct {
 	Loop       *LoopMetadata `json:"loop,omitempty"`
 }
 
+type ReplayGain struct {
+	TrackGain *float64 `json:"trackGain,omitempty"`
+	AlbumGain *float64 `json:"albumGain,omitempty"`
+	TrackPeak *float64 `json:"trackPeak,omitempty"`
+	AlbumPeak *float64 `json:"albumPeak,omitempty"`
+}
+
 type Song struct {
-	ID          string  `json:"id"`
-	Title       string  `json:"title"`
-	Artist      string  `json:"artist"`
-	Album       string  `json:"album"`
-	AlbumID     string  `json:"albumId,omitempty"`
-	CoverArt    string  `json:"coverArt,omitempty"`
-	Duration    float32 `json:"duration"`
-	Size        int64   `json:"size"`
-	Suffix      string  `json:"suffix"`
-	ContentType string  `json:"contentType,omitempty"`
-	FileVersion string  `json:"fileVersion"`
+	ReplayGain  ReplayGain `json:"replayGain"`
+	ID          string     `json:"id"`
+	Title       string     `json:"title"`
+	Artist      string     `json:"artist"`
+	Album       string     `json:"album"`
+	AlbumID     string     `json:"albumId,omitempty"`
+	CoverArt    string     `json:"coverArt,omitempty"`
+	Duration    float32    `json:"duration"`
+	Size        int64      `json:"size"`
+	Suffix      string     `json:"suffix"`
+	ContentType string     `json:"contentType,omitempty"`
+	FileVersion string     `json:"fileVersion"`
 }
 
 type UnavailableSong struct {

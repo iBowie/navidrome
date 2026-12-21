@@ -517,7 +517,10 @@ func (s *Service) resolveSongs(ctx context.Context, scene Scene, skipUnavailable
 			return nil, err
 		}
 		version := strconv.FormatInt(mediaFile.UpdatedAt.UnixNano(), 10) + ":" + strconv.FormatInt(mediaFile.Size, 10)
-		songs[id] = Song{ID: mediaFile.ID, Title: mediaFile.Title, Artist: mediaFile.Artist, Album: mediaFile.Album,
+		songs[id] = Song{
+			ReplayGain: ReplayGain{TrackGain: mediaFile.RGTrackGain, AlbumGain: mediaFile.RGAlbumGain,
+				TrackPeak: mediaFile.RGTrackPeak, AlbumPeak: mediaFile.RGAlbumPeak},
+			ID: mediaFile.ID, Title: mediaFile.Title, Artist: mediaFile.Artist, Album: mediaFile.Album,
 			AlbumID: mediaFile.AlbumID, CoverArt: mediaFile.AlbumID, Duration: mediaFile.Duration, Size: mediaFile.Size,
 			Suffix: mediaFile.Suffix, ContentType: mediaFile.ContentType(), FileVersion: version}
 	}
