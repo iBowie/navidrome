@@ -283,6 +283,7 @@ var _ = Describe("buildPlaylist", func() {
 			It("omits validUntil but still reports changed", func() {
 				result := router.buildPlaylist(ctx, playlist)
 
+				Expect(result.Smart).To(BeTrue())
 				Expect(result.ValidUntil).To(BeNil())
 				Expect(result.Changed).To(Equal(playlist.UpdatedAt))
 			})

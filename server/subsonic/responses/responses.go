@@ -323,6 +323,7 @@ type Playlist struct {
 }
 
 type OpenSubsonicPlaylist struct {
+	Smart      bool       `xml:"smart,attr,omitempty"      json:"smart,omitempty"`
 	Readonly   bool       `xml:"readonly,attr,omitempty"   json:"readonly"`
 	ValidUntil *time.Time `xml:"validUntil,attr,omitempty" json:"validUntil,omitempty"`
 }
