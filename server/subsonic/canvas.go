@@ -1,10 +1,12 @@
 package subsonic
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/navidrome/navidrome/log"
@@ -23,7 +25,12 @@ func (api *Router) GetCanvas(w http.ResponseWriter, r *http.Request) (*responses
 
 func (api *Router) GetMusicVideo(w http.ResponseWriter, r *http.Request) (*responses.Subsonic, error) {
 	return api.serveSidecar(w, r, func(path string) (*os.File, error) {
-		return os.Open(strings.TrimSuffix(path, filepath.Ext(path)) + ".video.mp4")
+		base := strings.TrimSuffix(path, filepath.Ext(path)) + ".video"
+		f, err := os.Open(base + ".mp4")
+		if err == nil {
+			setVideoOffset(w, base+".json")
+		}
+		return f, err
 	})
 }
 
@@ -71,4 +78,23 @@ func openCanvas(songPath string) (*os.File, error) {
 		return os.Open(filepath.Join(dir, "canvas.mp4"))
 	}
 	return f, err
+}
+
+func setVideoOffset(w http.ResponseWriter, path string) {
+	f, err := os.Open(path)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil || !info.Mode().IsRegular() || info.Size() > 4096 {
+		return
+	}
+	var timing struct {
+		OffsetMs *int32 `json:"offsetMs"`
+	}
+	data := make([]byte, info.Size())
+	if _, err := f.ReadAt(data, 0); err == nil && json.Unmarshal(data, &timing) == nil && timing.OffsetMs != nil {
+		w.Header().Set("X-Bow-Video-Offset-Ms", strconv.Itoa(int(*timing.OffsetMs)))
+	}
 }
