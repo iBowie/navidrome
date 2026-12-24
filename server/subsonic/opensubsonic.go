@@ -19,6 +19,7 @@ func (api *Router) GetOpenSubsonicExtensions(_ *http.Request) (*responses.Subson
 		{Name: "apiKeyAuthentication", Versions: []int32{1}},
 		{Name: "bowAvatar", Versions: []int32{1}},
 		{Name: "bowCanvas", Versions: []int32{1}},
+		{Name: "bowMusicVideo", Versions: []int32{1}},
 		{Name: "bowLocale", Versions: []int32{1}},
 		{Name: "bowLinks", Versions: []int32{1}},
 		{Name: "bowLoops", Versions: []int32{1}},

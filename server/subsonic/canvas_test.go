@@ -75,6 +75,30 @@ var _ = Describe("GetCanvas", func() {
 		Expect(w.Code).To(Equal(http.StatusNotFound))
 	})
 
+	It("streams ranges from the music video independently of the canvas", func() {
+		write("01 - One.canvas.mp4", "canvas")
+		write("01 - One.video.mp4", "0123456789")
+		r := newGetRequest("id=s1")
+		r.Header.Set("Range", "bytes=2-4")
+
+		_, err := router.GetMusicVideo(w, r)
+
+		Expect(err).ToNot(HaveOccurred())
+		Expect(w.Code).To(Equal(http.StatusPartialContent))
+		Expect(w.Body.String()).To(Equal("234"))
+	})
+
+	It("never substitutes a canvas or folder video", func() {
+		write("canvas.mp4", "canvas")
+		write("video.mp4", "folder")
+		write("01 - One.canvas.mp4", "clip")
+
+		_, err := router.GetMusicVideo(w, newGetRequest("id=s1"))
+
+		Expect(err).ToNot(HaveOccurred())
+		Expect(w.Code).To(Equal(http.StatusNotFound))
+	})
+
 	It("serves byte ranges", func() {
 		write("01 - One.canvas.mp4", "0123456789")
 		r := newGetRequest("id=s1")

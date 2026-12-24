@@ -196,6 +196,7 @@ func (api *Router) routes() http.Handler {
 			hr(r, "stream", api.Stream)
 			hr(r, "download", api.Download)
 			hr(r, "getCanvas", api.GetCanvas)
+			hr(r, "getMusicVideo", api.GetMusicVideo)
 			hr(r, "getTranscodeDecision", api.GetTranscodeDecision)
 			hr(r, "getTranscodeStream", api.GetTranscodeStream)
 		})

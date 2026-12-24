@@ -60,7 +60,7 @@ var _ = Describe("GetOpenSubsonicExtensions", func() {
 			err := json.Unmarshal(w.Body.Bytes(), &response)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(*response.Subsonic.OpenSubsonicExtensions).To(SatisfyAll(
-				HaveLen(19),
+				HaveLen(20),
 				ContainElement(responses.OpenSubsonicExtension{Name: "transcodeOffset", Versions: []int32{1}}),
 				ContainElement(responses.OpenSubsonicExtension{Name: "formPost", Versions: []int32{1}}),
 				ContainElement(responses.OpenSubsonicExtension{Name: "songLyrics", Versions: []int32{1, 2}}),
@@ -71,6 +71,7 @@ var _ = Describe("GetOpenSubsonicExtensions", func() {
 				ContainElement(responses.OpenSubsonicExtension{Name: "apiKeyAuthentication", Versions: []int32{1}}),
 				ContainElement(responses.OpenSubsonicExtension{Name: "bowAvatar", Versions: []int32{1}}),
 				ContainElement(responses.OpenSubsonicExtension{Name: "bowCanvas", Versions: []int32{1}}),
+				ContainElement(responses.OpenSubsonicExtension{Name: "bowMusicVideo", Versions: []int32{1}}),
 				ContainElement(responses.OpenSubsonicExtension{Name: "bowLocale", Versions: []int32{1}}),
 				ContainElement(responses.OpenSubsonicExtension{Name: "bowLinks", Versions: []int32{1}}),
 				ContainElement(responses.OpenSubsonicExtension{Name: "bowLoops", Versions: []int32{1}}),
@@ -103,7 +104,7 @@ var _ = Describe("GetOpenSubsonicExtensions", func() {
 			err := json.Unmarshal(w.Body.Bytes(), &response)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(*response.Subsonic.OpenSubsonicExtensions).To(SatisfyAll(
-				HaveLen(20),
+				HaveLen(21),
 				ContainElement(responses.OpenSubsonicExtension{Name: "transcodeOffset", Versions: []int32{1}}),
 				ContainElement(responses.OpenSubsonicExtension{Name: "formPost", Versions: []int32{1}}),
 				ContainElement(responses.OpenSubsonicExtension{Name: "songLyrics", Versions: []int32{1, 2}}),
@@ -115,6 +116,7 @@ var _ = Describe("GetOpenSubsonicExtensions", func() {
 				ContainElement(responses.OpenSubsonicExtension{Name: "apiKeyAuthentication", Versions: []int32{1}}),
 				ContainElement(responses.OpenSubsonicExtension{Name: "bowAvatar", Versions: []int32{1}}),
 				ContainElement(responses.OpenSubsonicExtension{Name: "bowCanvas", Versions: []int32{1}}),
+				ContainElement(responses.OpenSubsonicExtension{Name: "bowMusicVideo", Versions: []int32{1}}),
 				ContainElement(responses.OpenSubsonicExtension{Name: "bowLocale", Versions: []int32{1}}),
 				ContainElement(responses.OpenSubsonicExtension{Name: "bowLinks", Versions: []int32{1}}),
 				ContainElement(responses.OpenSubsonicExtension{Name: "bowLoops", Versions: []int32{1}}),
