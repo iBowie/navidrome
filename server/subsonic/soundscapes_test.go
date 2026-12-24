@@ -176,7 +176,7 @@ var _ = Describe("Soundscape endpoints", func() {
 	})
 
 	It("serves a sized WebP cover with conditional caching", func() {
-		cover := minimalWebP(GinkgoT())
+		cover := largeWebP(GinkgoT())
 		scene, err := router.soundscapes.SetCover(adminCtx, scene.ID, bytes.NewReader(cover))
 		Expect(err).NotTo(HaveOccurred())
 		w := httptest.NewRecorder()
@@ -184,7 +184,9 @@ var _ = Describe("Soundscape endpoints", func() {
 		Expect(err).NotTo(HaveOccurred())
 		Expect(w.Code).To(Equal(http.StatusOK))
 		Expect(w.Header().Get("Content-Type")).To(Equal("image/webp"))
-		Expect(w.Body.Bytes()).To(Equal(cover))
+		resized, err := webp.Decode(w.Body)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(resized.Bounds()).To(Equal(image.Rect(0, 0, 200, 120)))
 		etag := w.Header().Get("ETag")
 		Expect(etag).NotTo(BeEmpty())
 
@@ -197,9 +199,9 @@ var _ = Describe("Soundscape endpoints", func() {
 	})
 })
 
-func minimalWebP(t GinkgoTInterface) []byte {
+func largeWebP(t GinkgoTInterface) []byte {
 	t.Helper()
 	var output bytes.Buffer
-	Expect(webp.Encode(&output, image.NewNRGBA(image.Rect(0, 0, 1, 1)), webp.Options{Quality: 80})).To(Succeed())
+	Expect(webp.Encode(&output, image.NewNRGBA(image.Rect(0, 0, 400, 240)), webp.Options{Quality: 80})).To(Succeed())
 	return output.Bytes()
 }

@@ -2,6 +2,7 @@ package nativeapi
 
 import (
 	"bytes"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"time"
@@ -97,5 +98,15 @@ var _ = Describe("Missing Files Endpoint", func() {
 			w := remap(token, "missing-1", `{"targetId":"present-1"}`)
 			Expect(w.Code).To(Equal(http.StatusForbidden), w.Body.String())
 		})
+	})
+
+	It("does not send the library path to a regular user", func() {
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, createAuthenticatedRequest(http.MethodGet, "/missing/missing-1", &bytes.Buffer{}, token))
+		Expect(w.Code).To(Equal(http.StatusOK), w.Body.String())
+		var got map[string]any
+		Expect(json.Unmarshal(w.Body.Bytes(), &got)).To(Succeed())
+		Expect(got).To(HaveKeyWithValue("id", "missing-1"))
+		Expect(got).ToNot(HaveKey("libraryPath"))
 	})
 })
