@@ -189,29 +189,59 @@ def refine_join(samples, start, end, travel, tolerance, *, fixed_end=False):
     return best[1], best[2]
 
 
-def musical_join(samples):
+def long_return(chroma, onset, peaks, beat):
+    # Search all attacks, including ordinary beats outside the top anchors.
+    # Try the longest eight-beat multiples first and check both sides of the cut.
+    half = round(4*beat)
+    attacks = np.array(peaks)
+    minimum = max(400, len(onset)*0.6)
+    for beats in range(int(len(onset)/(8*beat))*8, 0, -8):
+        delay = beats*beat
+        if delay < minimum:
+            break
+        targets = attacks + delay
+        indices = np.searchsorted(attacks, targets - beat*0.1)
+        ends = attacks[indices.clip(max=len(attacks)-1)]
+        valid = (attacks >= half) & (ends+half <= len(onset)) & (abs(ends-targets) <= beat*0.1)
+        best = None
+        for start, end in zip(attacks[valid], ends[valid]):
+            a, b = slice(start-half, start+half), slice(end-half, end+half)
+            harmony = (chroma[a]*chroma[b]).sum(axis=1).reshape(2, half).mean(axis=1)
+            if harmony.min() < 0.73 or harmony.mean() < 0.75:
+                continue
+            rhythm = np.dot(onset[a], onset[b]) / (np.linalg.norm(onset[a])*np.linalg.norm(onset[b])+1e-9)
+            score = harmony.mean() + 0.5*rhythm
+            if rhythm >= 0.9 and (best is None or score > best[0]):
+                best = (score, int(start), int(end), beats)
+        if best is not None:
+            return best
+
+
+def musical_joins(samples):
     if not 15 * R <= len(samples) <= 720 * R:
-        return None
+        return
     chroma, onset = music_features(samples)
     beat = pulse_frames(onset)
     if beat is None or np.median(chroma.max(axis=1)) < 0.48:
-        return None
+        return
 
     # Favor entrances after a drop in activity over ordinary beats.
     threshold = np.percentile(onset, 85)
     peaks = [i for i in range(26, len(onset)-10)
              if onset[i] > threshold and onset[i] == onset[i-7:i+8].max()]
     if not peaks:
-        return None
+        return
     prominence = {i: onset[i] / (threshold + onset[i-25:i-4].mean()) for i in peaks}
     anchors = sorted(peaks, key=prominence.get, reverse=True)[:80]
-    span = round(2*beat)
+    phrase = None
     best = None
     for start in anchors:
-        if start > len(onset)*0.55:
-            continue
         for end in anchors:
-            if end-start < max(400, len(onset)*0.3) or end+span >= len(onset):
+            # For short loops or late returns require a full eight beats
+            # of supporting evidence instead of just the first two attacks.
+            local = start > len(onset)*0.55 or end-start < len(onset)*0.3
+            span = round((8 if local else 2)*beat)
+            if end-start < max(400, len(onset)/7) or end+span >= len(onset):
                 continue
             count = (end-start)/beat
             beats = round(count)
@@ -222,6 +252,13 @@ def musical_join(samples):
             a, b = slice(start, start+span), slice(end, end+span)
             harmony = (chroma[a]*chroma[b]).sum(axis=1).mean()
             rhythm = np.dot(onset[a], onset[b]) / (np.linalg.norm(onset[a])*np.linalg.norm(onset[b])+1e-9)
+            if local:
+                if beats % 8 or harmony < 0.82 or rhythm < 0.85:
+                    continue
+                score = harmony + 0.5*rhythm - abs(count-beats)
+                if phrase is None or score > phrase[0]:
+                    phrase = (score, start, end, beats)
+                continue
             if harmony < 0.73 or rhythm < 0.65:
                 continue
             score = (harmony + 0.5*rhythm + 0.15*min(6, prominence[start], prominence[end])
@@ -229,12 +266,22 @@ def musical_join(samples):
             if best is None or score > best[0]:
                 best = (score, start, end, beats)
 
-    projected = best is None
+    extended = long_return(chroma, onset, peaks, beat)
+    if extended is not None:
+        yield musical_cut(samples, extended, beat, False)
+        if best is not None and best[3] == extended[3]:
+            best = None
+    if phrase is not None:
+        yield musical_cut(samples, phrase, beat, False)
+    projected = best is None and phrase is None and extended is None
     if projected:
         best = projected_cadence(chroma, peaks, anchors, prominence, beat)
-    if best is None:
-        return None
-    _, start, end, beats = best
+    if best is not None:
+        yield musical_cut(samples, best, beat, projected)
+
+
+def musical_cut(samples, match, beat, projected):
+    _, start, end, beats = match
     # Cut just ahead of the attack, preserving the beat interval to within 5 ms.
     frame = R//50
     left, right = refine_join(samples, (start-3)*frame, (end-3)*frame, frame, R//200)
@@ -283,9 +330,8 @@ def suggestions(raw):
         return np.rint(samples[center-radius:center+radius+1].T * 32768).astype(int).tolist()
 
     if not matches:
-        musical = musical_join(samples)
         inferred = []
-        if musical:
+        for musical in musical_joins(samples):
             inferred.append(dict(**musical, startWave=waveform(round(musical["start"]*R)),
                                  endWave=waveform(round(musical["end"]*R))))
         return inferred + [

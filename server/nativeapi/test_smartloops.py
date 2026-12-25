@@ -62,6 +62,34 @@ class LoopDetection(unittest.TestCase):
         self.assertAlmostEqual(row['end']-row['start'], 16, delta=0.05)
         self.assertNotIn('similarity', row)
 
+    def test_late_phrase_return_in_long_track(self):
+        audio = np.zeros((60*R, 2), dtype='<f')
+        time = np.arange(R//2)/R
+        rng = np.random.default_rng(42)
+        notes = rng.integers(0, 12, 118)
+        notes[96:108] = notes[72:84]
+        for i, note in enumerate(notes):
+            wave = np.sin(2*np.pi*220*2**(note/12)*time + rng.uniform(0, 6))
+            at = R+i*R//2
+            audio[at:at+R//2] = (wave*np.exp(-10*time))[:, None]
+        rows = suggestions(audio.tobytes())
+        self.assertTrue(any(row.get('kind') == 'musical' and row['beats'] == 24
+                            and 36.8 < row['start'] < 39.1 for row in rows))
+
+    def test_long_return_alongside_shorter_phrase(self):
+        time = np.arange(R//2)/R
+        rng = np.random.default_rng(16)
+        notes = rng.integers(0, 12, 120)
+        notes[88:100] = notes[8:20]
+        notes[56:68] = notes[32:44]
+        audio = np.zeros((60*R, 2), dtype='<f')
+        for i, note in enumerate(notes):
+            wave = np.sin(2*np.pi*220*2**(note/12)*time + rng.uniform(0, 6))
+            audio[i*R//2:(i+1)*R//2] = (wave*np.exp(-10*time))[:, None]
+        rows = suggestions(audio.tobytes())
+        self.assertEqual(rows[0]['beats'], 80)
+        self.assertTrue(any(row.get('beats') == 24 for row in rows))
+
     def test_quiet_joins_are_review_only_without_repeat_scores(self):
         audio = np.random.default_rng(7).normal(0, 0.1, (36 * R, 2)).astype('<f')
         for second in (0, 6, 19, 34):
