@@ -17,8 +17,16 @@ func formatFullText(text ...string) string {
 	return " " + fullText
 }
 
-// searchConfig holds per-repository constants for doSearch.
+// Apply title priority before pagination so an album cannot crowd out its title track.
+func (cfg searchConfig) prioritizeTitle(sq SelectBuilder) SelectBuilder {
+	if cfg.titleQuery == "" {
+		return sq
+	}
+	return sq.OrderByClause("media_file.title = ? COLLATE NOCASE DESC", cfg.titleQuery)
+}
+
 type searchConfig struct {
+	titleQuery   string
 	NaturalOrder SQL   // ORDER BY for empty-query results (e.g. "album.rowid")
 	OrderBy      []SQL // ORDER BY for text search results (e.g. ["name"])
 	MBIDFields   []SQL // columns to match when query is a UUID
@@ -97,6 +105,9 @@ func (r sqlRepository) search(ctx context.Context, sq SelectBuilder, q string, f
 		return nil
 	}
 
+	if r.tableName == "media_file" {
+		cfg.titleQuery = strings.Trim(q, `"`)
+	}
 	return strategy.execute(ctx, r, sq, fetch, cfg, options)
 }
 

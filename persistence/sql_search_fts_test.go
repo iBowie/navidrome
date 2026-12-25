@@ -207,6 +207,20 @@ var _ = Describe("FTS5 Integration Search", func() {
 	})
 
 	Describe("MediaFile search", func() {
+		It("returns the exact title ahead of soundtrack matches on a one-song page", func() {
+			DeferCleanup(func() {
+				_, err := sqlb.Expr("DELETE FROM media_file WHERE id LIKE 'ost-rank-%'").Exec(ctx, testDB())
+				Expect(err).ToNot(HaveOccurred())
+			})
+			for _, title := range []string{"Another Undertale", "Fallen Down", "Undertale"} {
+				Expect(mr.Put(ctx, &model.MediaFile{ID: "ost-rank-" + title, LibraryID: 1, Path: "ost/" + title + ".flac", Title: title, Album: "Undertale Original Soundtrack"})).To(Succeed())
+			}
+			results, err := mr.Search(ctx, "undertale", model.QueryOptions{Max: 1})
+			Expect(err).ToNot(HaveOccurred())
+			Expect(results).To(HaveLen(1))
+			Expect(results[0].Title).To(Equal("Undertale"))
+		})
+
 		It("finds media files by title", func() {
 			results, err := mr.Search(ctx, "Radioactivity", model.QueryOptions{Max: 10})
 			Expect(err).ToNot(HaveOccurred())

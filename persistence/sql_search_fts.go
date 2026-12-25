@@ -281,8 +281,8 @@ func (s *ftsSearch) execute(ctx context.Context, r sqlRepository, sq SelectBuild
 
 	rowidCore := Select(s.tableName+".rowid").
 		From(s.tableName).
-		Join(s.ftsTable+" ON "+s.ftsTable+".rowid = "+s.tableName+".rowid AND "+s.ftsTable+" MATCH ?", s.matchExpr).
-		OrderBy(qualifiedOrderBys...)
+		Join(s.ftsTable+" ON "+s.ftsTable+".rowid = "+s.tableName+".rowid AND "+s.ftsTable+" MATCH ?", s.matchExpr)
+	rowidCore = cfg.prioritizeTitle(rowidCore).OrderBy(qualifiedOrderBys...)
 	return r.executeTwoPhase(ctx, sq, fetch, rowidCore, cfg, options)
 }
 

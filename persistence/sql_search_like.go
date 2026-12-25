@@ -23,7 +23,7 @@ func (s *likeSearch) ToSQL() (SQL, []any, error) {
 
 func (s *likeSearch) execute(ctx context.Context, r sqlRepository, sq SelectBuilder, fetch searchFetchFunc, cfg searchConfig, options model.QueryOptions) error {
 	sq = sq.Where(s.filter)
-	sq = sq.OrderBy(cfg.OrderBy...)
+	sq = cfg.prioritizeTitle(sq).OrderBy(cfg.OrderBy...)
 	return fetch(r.optimizePagination(sq))
 }
 
