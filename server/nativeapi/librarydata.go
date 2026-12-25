@@ -22,6 +22,7 @@ func (api *Router) addLibraryDataRoute(r chi.Router) {
 		r.Put("/types", putTypes)
 		r.Get("/links", getLinks)
 		r.Put("/links", putLinks)
+		r.Post("/loops/search", api.searchLoops)
 		r.Get("/loops", getLoops)
 		r.Put("/loops", putLoops)
 		r.Get("/localization", getLocalization)
