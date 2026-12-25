@@ -68,7 +68,7 @@ func (api *Router) GetCoverArt(w http.ResponseWriter, r *http.Request) (*respons
 		return nil, nil
 	}
 
-	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
 	defer cancel()
 
 	p := req.Params(r)
@@ -89,6 +89,14 @@ func (api *Router) GetCoverArt(w http.ResponseWriter, r *http.Request) (*respons
 	}
 
 	defer img.Close()
+	if img.Placeholder {
+		w.Header().Set("X-Bow-Placeholder", "1")
+		if p.BoolOr("noPlaceholder", false) {
+			w.Header().Set("Cache-Control", "no-store")
+			w.WriteHeader(http.StatusNotFound)
+			return nil, nil
+		}
+	}
 
 	artID, _ := model.ParseArtworkID(id)
 	if imghttp.WriteImageHeaders(w, r, img, artID.Hash) {

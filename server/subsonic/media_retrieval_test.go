@@ -161,6 +161,17 @@ var _ = Describe("MediaRetrievalController", func() {
 				Expect(w.Body.Len()).To(BeZero())
 			})
 
+			It("omits placeholder bytes when the client requests real artwork only", func() {
+				artwork.placeholder = true
+				_, err := router.GetCoverArt(w, newGetRequest("id=al-missing", "noPlaceholder=true"))
+
+				Expect(err).ToNot(HaveOccurred())
+				Expect(w.Code).To(Equal(404))
+				Expect(w.Header().Get("X-Bow-Placeholder")).To(Equal("1"))
+				Expect(w.Header().Get("Cache-Control")).To(Equal("no-store"))
+				Expect(w.Body.Len()).To(BeZero())
+			})
+
 			It("never caches a placeholder", func() {
 				artwork.placeholder = true
 				r := newGetRequest("id=al-missing")
