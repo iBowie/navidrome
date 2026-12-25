@@ -38,6 +38,8 @@
     "find": "Find loops",
     "searching": "Looking for repeated audio…",
     "help": "Preview the last two seconds into the first two. Added regions stay in the editor until you save. Similarity refers to the original match.",
+    "musical": "Musical loop · About %{beats} beats at %{bpm} BPM. Similar harmony and rhythm at both entrances.",
+    "cadence": "Musical loop · About %{beats} beats at %{bpm} BPM. Ending inferred from the final beats and harmony.",
     "quiet": "Quiet join · No repeat confirmed. Preview the transition before adding.",
     "empty": "No repeated sections found. You can still add a region manually.",
     "duration": "Choose a song between 15 seconds and 12 minutes.",

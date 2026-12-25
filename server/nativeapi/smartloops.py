@@ -104,6 +104,144 @@ def check_period(x, d, out, tolerant=False):
     out.append([d, start, int(i), int(j), round(float(q[i:j].mean()), 5)])
 
 
+def music_features(samples):
+    # 20 ms frames, with bounded FFT batches even for long recordings.
+    mono = samples[:len(samples)//4*4].reshape(-1, 8).mean(axis=1)
+    frames = np.lib.stride_tricks.sliding_window_view(np.pad(mono, 512), 1024)[::120]
+    frequencies = np.arange(12, 350) * (R/4) / 1024
+    pitch = np.rint(12*np.log2(frequencies/440)).astype(int) % 12
+    bins = np.eye(12)[pitch]
+    chroma = np.empty((len(frames), 12))
+    onset = np.empty(len(frames))
+    previous = np.zeros((1, len(pitch)))
+    window = np.hanning(1024)
+    for i in range(0, len(frames), 512):
+        magnitude = abs(np.fft.rfft(frames[i:i+512]*window, axis=1)[:, 12:350])
+        chroma[i:i+512] = (magnitude**1.5) @ bins
+        spectrum = np.sqrt(magnitude)
+        flux = np.diff(spectrum, axis=0, prepend=previous)
+        onset[i:i+512] = np.maximum(0, flux).sum(axis=1)
+        previous = spectrum[-1:]
+    chroma /= np.linalg.norm(chroma, axis=1, keepdims=True) + 1e-8
+    return chroma, onset
+
+
+def pulse_frames(onset):
+    # Fit several successive beats to reduce tempo errors from frame rounding.
+    signal = onset - onset.mean()
+    size = 1 << (2*len(signal)-1).bit_length()
+    ac = np.fft.irfft(abs(np.fft.rfft(signal, size))**2)[:301]
+    ac /= ac[0] + 1e-12
+    periods = np.arange(17, 50, 0.025)
+    strength = np.mean([np.interp(periods*k, np.arange(len(ac)), ac)
+                        for k in range(1, 7)], axis=0)
+    best = strength.argmax()
+    return float(periods[best]) if strength[best] >= 0.13 else None
+
+
+def projected_cadence(chroma, peaks, anchors, prominence, beat):
+    # No return was recorded. Project the next beat only if the closing
+    # attacks support that grid and resolve back to the opening pitch class.
+    last = peaks[-1]
+    end = last + round(beat)
+    if end >= len(chroma)-2 or end < 0.8*len(chroma):
+        return None
+    recent = np.array(peaks[-24:])
+    aligned = sum(np.min(abs(recent - (last - k*beat))) <= beat*0.12
+                  for k in range(1, 8))
+    if aligned < 5:
+        return None
+    width = round(beat*0.6)
+    closing = chroma[last+3:last+3+width].mean(axis=0)
+    best = None
+    for start in anchors:
+        count = (end-start)/beat
+        beats = round(count)
+        if (start > len(chroma)*0.4 or end-start < 400 or abs(count-beats) > 0.15
+                or (beats % 4 and beats % 3)):
+            continue
+        opening = chroma[start+3:start+3+width].mean(axis=0)
+        harmony = np.dot(opening, closing)
+        if harmony < 0.72 or opening.argmax() != closing.argmax():
+            continue
+        score = harmony + min(3, prominence[start])*0.1 + (end-start)/len(chroma)
+        if best is None or score > best[0]:
+            best = (score, start, end, beats)
+    return best
+
+
+def refine_join(samples, start, end, travel, tolerance, *, fixed_end=False):
+    # For musical joins move both cuts together to preserve the beat interval.
+    # Quiet joins can search the whole end window independently.
+    half = 48 if fixed_end else 24
+    margin = tolerance if fixed_end else tolerance + travel
+    region = samples[end-margin-half:end+margin+half]
+    windows = np.lib.stride_tricks.sliding_window_view(region, 2*half, axis=0)
+    best = (float("inf"), 0, 0)
+    for shift in range(0, 2*travel+1, 12):
+        point = start-travel+shift
+        index = 0 if fixed_end else shift
+        choices = windows[index:index+2*tolerance+1]
+        error = ((choices - samples[point-half:point+half].T)**2).mean(axis=(1, 2))
+        error += 4*((choices[:, :, half-1]-samples[point])**2).sum(axis=1)
+        k = int(error.argmin())
+        best = min(best, (error[k], int(point), int(end-margin+index+k)))
+    return best[1], best[2]
+
+
+def musical_join(samples):
+    if not 15 * R <= len(samples) <= 720 * R:
+        return None
+    chroma, onset = music_features(samples)
+    beat = pulse_frames(onset)
+    if beat is None or np.median(chroma.max(axis=1)) < 0.48:
+        return None
+
+    # Favor entrances after a drop in activity over ordinary beats.
+    threshold = np.percentile(onset, 85)
+    peaks = [i for i in range(26, len(onset)-10)
+             if onset[i] > threshold and onset[i] == onset[i-7:i+8].max()]
+    if not peaks:
+        return None
+    prominence = {i: onset[i] / (threshold + onset[i-25:i-4].mean()) for i in peaks}
+    anchors = sorted(peaks, key=prominence.get, reverse=True)[:80]
+    span = round(2*beat)
+    best = None
+    for start in anchors:
+        if start > len(onset)*0.55:
+            continue
+        for end in anchors:
+            if end-start < max(400, len(onset)*0.3) or end+span >= len(onset):
+                continue
+            count = (end-start)/beat
+            beats = round(count)
+            if abs(count-beats) > 0.18 or (beats % 4 and beats % 3):
+                continue
+            # Matching chords and attacks after the cut can mark a return even
+            # when the instruments, timing or recording differ between phrases.
+            a, b = slice(start, start+span), slice(end, end+span)
+            harmony = (chroma[a]*chroma[b]).sum(axis=1).mean()
+            rhythm = np.dot(onset[a], onset[b]) / (np.linalg.norm(onset[a])*np.linalg.norm(onset[b])+1e-9)
+            if harmony < 0.73 or rhythm < 0.65:
+                continue
+            score = (harmony + 0.5*rhythm + 0.15*min(6, prominence[start], prominence[end])
+                     + 0.25*(end-start)/len(onset) - abs(count-beats))
+            if best is None or score > best[0]:
+                best = (score, start, end, beats)
+
+    projected = best is None
+    if projected:
+        best = projected_cadence(chroma, peaks, anchors, prominence, beat)
+    if best is None:
+        return None
+    _, start, end, beats = best
+    # Cut just ahead of the attack, preserving the beat interval to within 5 ms.
+    frame = R//50
+    left, right = refine_join(samples, (start-3)*frame, (end-3)*frame, frame, R//200)
+    return dict(kind="musical", start=left/R, end=right/R, projected=projected,
+                bpm=round(3000/beat, 1), beats=beats)
+
+
 def quiet_joins(samples):
     # These are audition points between phrases, not evidence of a repeat.
     if not 15 * R <= len(samples) <= 720 * R:
@@ -130,23 +268,9 @@ def quiet_joins(samples):
 
     # Preserve the intro once, then offer the longest regions first.
     start = breaks[0]
-    radius = R // 20
-    window = R // 500
     for end in reversed(breaks[-3:]):
-        if end-start < 8*R:
-            continue
-        region = samples[end-radius-window:end+radius+window]
-        windows = np.lib.stride_tricks.sliding_window_view(region, 2*window, axis=0)
-        # Weight the actual stereo sample transition more heavily than its neighbors.
-        best = (float("inf"), 0, 0)
-        for offset in range(-frame, frame+1, 12):
-            point = start + offset
-            ref = samples[point-window:point+window]
-            error = ((windows - ref.T)**2).mean(axis=(1, 2))
-            error += 4 * ((windows[:, :, window-1] - samples[point])**2).sum(axis=1)
-            k = int(error.argmin())
-            best = min(best, (error[k], int(point), int(end-radius+k)))
-        yield best[1], best[2]
+        if end-start >= 8*R:
+            yield refine_join(samples, start, end, frame, R//20, fixed_end=True)
 
 
 def suggestions(raw):
@@ -159,7 +283,12 @@ def suggestions(raw):
         return np.rint(samples[center-radius:center+radius+1].T * 32768).astype(int).tolist()
 
     if not matches:
-        return [
+        musical = musical_join(samples)
+        inferred = []
+        if musical:
+            inferred.append(dict(**musical, startWave=waveform(round(musical["start"]*R)),
+                                 endWave=waveform(round(musical["end"]*R))))
+        return inferred + [
             dict(kind="quiet", start=start/R, end=end/R,
                  startWave=waveform(start), endWave=waveform(end))
             for start, end in quiet_joins(samples)

@@ -140,3 +140,36 @@ it('labels quiet joins without showing a repeat score', async () => {
     end: 165,
   })
 })
+
+it.each([
+  [false, 'musical'],
+  [true, 'cadence'],
+])(
+  'labels inferred musical loops without a waveform score (projected %s)',
+  async (projected, label) => {
+    const onAdd = vi.fn()
+    httpClient.mockResolvedValue({
+      json: [
+        {
+          kind: 'musical',
+          projected,
+          start: 27.5475,
+          end: 95.3895,
+          beats: 104,
+          bpm: 92,
+        },
+      ],
+    })
+    render(<LoopSearch song={{ id: 'a' }} loops={[]} onAdd={onAdd} />)
+    fireEvent.click(screen.getByText('loopSearch.find'))
+    expect(await screen.findByText('loopSearch.' + label)).toBeTruthy()
+    expect(screen.queryByText('loopSearch.match')).toBeNull()
+    expect(onAdd).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByText('loopSearch.add'))
+    expect(onAdd).toHaveBeenCalledWith({
+      name: 'loopSearch.name',
+      start: 27.5475,
+      end: 95.3895,
+    })
+  },
+)

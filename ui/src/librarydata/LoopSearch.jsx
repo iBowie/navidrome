@@ -145,12 +145,17 @@ export default function LoopSearch({ song, loops, disabled, onAdd }) {
                   {(end - start).toFixed(6)} s
                 </Typography>
                 <Typography color="textSecondary">
-                  {item.kind === 'quiet'
-                    ? t('quiet')
-                    : t('match', {
-                        percent: (similarity * 100).toFixed(1),
-                        seconds: matched,
-                      })}
+                  {item.kind === 'musical'
+                    ? t(item.projected ? 'cadence' : 'musical', {
+                        beats: item.beats,
+                        bpm: item.bpm,
+                      })
+                    : item.kind === 'quiet'
+                      ? t('quiet')
+                      : t('match', {
+                          percent: (similarity * 100).toFixed(1),
+                          seconds: matched,
+                        })}
                 </Typography>
                 {item.startWave && item.endWave && (
                   <JoinWaveform

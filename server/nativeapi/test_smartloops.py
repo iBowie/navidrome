@@ -21,6 +21,47 @@ class LoopDetection(unittest.TestCase):
         self.assertTrue(8 * R <= start < 20 * R)
         self.assertGreater(score, 0.75)
 
+    def test_single_pass_with_intro_and_no_return(self):
+        # Distinct pitched attacks at a half-second pulse. Only the last
+        # pitch class resolves to the first, with no second opening phrase.
+        audio = np.zeros((21*R, 2), dtype='<f')
+        time = np.arange(R//2)/R
+        rng = np.random.default_rng(42)
+        for i in range(32):
+            note = 0 if i == 0 else 12 if i == 31 else rng.integers(1, 12)
+            tone = np.sin(2*np.pi*220*2**(note/12)*time)
+            at = 4*R+i*R//2
+            audio[at:at+R//2] = (tone*np.exp(-10*time))[:, None]
+        results = suggestions(audio.tobytes())
+        self.assertTrue(results)
+        row = results[0]
+        self.assertEqual(row['kind'], 'musical')
+        self.assertTrue(row['projected'])
+        self.assertEqual(row['beats'], 32)
+        self.assertAlmostEqual(row['bpm'], 120, delta=1)
+        self.assertAlmostEqual(row['start'], 4, delta=0.15)
+        self.assertAlmostEqual(row['end'], 20, delta=0.15)
+
+    def test_short_phrase_return_without_sustained_waveform_repeat(self):
+        audio = np.zeros((25*R, 2), dtype='<f')
+        time = np.arange(R//2)/R
+        rng = np.random.default_rng(16)
+        notes = rng.integers(1, 12, 40)
+        notes[0:3] = notes[32:35] = [0, 5, 9]
+        for i, note in enumerate(notes):
+            # Vary phase between attacks and leave a break before the return.
+            if i in (30, 31):
+                continue
+            wave = np.sin(2*np.pi*220*2**(note/12)*time + rng.uniform(0, 6))
+            at = 3*R+i*R//2
+            audio[at:at+R//2] = (wave*np.exp(-10*time))[:, None]
+        row = suggestions(audio.tobytes())[0]
+        self.assertEqual(row['kind'], 'musical')
+        self.assertFalse(row['projected'])
+        self.assertAlmostEqual(row['start'], 3, delta=0.15)
+        self.assertAlmostEqual(row['end']-row['start'], 16, delta=0.05)
+        self.assertNotIn('similarity', row)
+
     def test_quiet_joins_are_review_only_without_repeat_scores(self):
         audio = np.random.default_rng(7).normal(0, 0.1, (36 * R, 2)).astype('<f')
         for second in (0, 6, 19, 34):
