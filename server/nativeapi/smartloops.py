@@ -103,8 +103,53 @@ def check_period(x, d, out, tolerant=False):
     start = int(u + err.argmin() + 12)
     out.append([d, start, int(i), int(j), round(float(q[i:j].mean()), 5)])
 
-if __name__ == "__main__":
-    raw = sys.stdin.buffer.read()
+
+def quiet_joins(samples):
+    # These are audition points between phrases, not evidence of a repeat.
+    if not 15 * R <= len(samples) <= 720 * R:
+        return
+    frame = R // 100
+    blocks = samples[:len(samples)//frame*frame].reshape(-1, frame*2)
+    power = np.einsum('ij,ij->i', blocks, blocks) / blocks.shape[1]
+    reference = np.percentile(power, 90)
+    if reference < 1e-8:
+        return
+    quiet = power < reference * 0.01
+    gaps = np.flatnonzero(np.diff(np.r_[False, quiet, False])).reshape(-1, 2)
+    breaks = []
+    for i, j in gaps:
+        if i < 200 or j-i < 60 or power[i-200:i].max() < reference * 0.1:
+            continue
+        if j == len(power):
+            # Cut during the decay, before any trailing digital silence.
+            breaks.append((i+20)*frame)
+        elif power[j:j+50].mean() > reference * 0.1:
+            breaks.append((j-12)*frame)
+    if len(breaks) < 2:
+        return
+
+    # Preserve the intro once, then offer the longest regions first.
+    start = breaks[0]
+    radius = R // 20
+    window = R // 500
+    for end in reversed(breaks[-3:]):
+        if end-start < 8*R:
+            continue
+        region = samples[end-radius-window:end+radius+window]
+        windows = np.lib.stride_tricks.sliding_window_view(region, 2*window, axis=0)
+        # Weight the actual stereo sample transition more heavily than its neighbors.
+        best = (float("inf"), 0, 0)
+        for offset in range(-frame, frame+1, 12):
+            point = start + offset
+            ref = samples[point-window:point+window]
+            error = ((windows - ref.T)**2).mean(axis=(1, 2))
+            error += 4 * ((windows[:, :, window-1] - samples[point])**2).sum(axis=1)
+            k = int(error.argmin())
+            best = min(best, (error[k], int(point), int(end-radius+k)))
+        yield best[1], best[2]
+
+
+def suggestions(raw):
     matches = scan(raw)
     samples = np.frombuffer(raw, '<f').reshape(-1, 2)
 
@@ -113,8 +158,18 @@ if __name__ == "__main__":
         radius = R * 60 // 1000  # 50 ms of travel plus 10 ms of visible audio.
         return np.rint(samples[center-radius:center+radius+1].T * 32768).astype(int).tolist()
 
-    print(json.dumps([
+    if not matches:
+        return [
+            dict(kind="quiet", start=start/R, end=end/R,
+                 startWave=waveform(start), endWave=waveform(end))
+            for start, end in quiet_joins(samples)
+        ]
+    return [
         dict(start=start/R, end=(start+d)/R, similarity=score, matched=(j-i)/10,
              startWave=waveform(start), endWave=waveform(start+d))
         for d, start, i, j, score in sorted(matches, key=lambda row: -row[-1])
-    ], allow_nan=False))
+    ]
+
+
+if __name__ == "__main__":
+    print(json.dumps(suggestions(sys.stdin.buffer.read()), allow_nan=False))

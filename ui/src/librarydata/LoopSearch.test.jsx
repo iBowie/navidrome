@@ -122,3 +122,21 @@ it('previews and adds the same zoomed drag and sample nudge, with reset', async 
   expect(source.loopEnd).toBe(11)
   expect(fetch).toHaveBeenCalledTimes(1)
 })
+
+it('labels quiet joins without showing a repeat score', async () => {
+  const onAdd = vi.fn()
+  httpClient.mockResolvedValue({
+    json: [{ kind: 'quiet', start: 27.5, end: 165 }],
+  })
+  render(<LoopSearch song={{ id: 'a' }} loops={[]} onAdd={onAdd} />)
+  fireEvent.click(screen.getByText('loopSearch.find'))
+  expect(await screen.findByText('loopSearch.quiet')).toBeTruthy()
+  expect(screen.queryByText('loopSearch.match')).toBeNull()
+  expect(onAdd).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByText('loopSearch.add'))
+  expect(onAdd).toHaveBeenCalledWith({
+    name: 'loopSearch.name',
+    start: 27.5,
+    end: 165,
+  })
+})

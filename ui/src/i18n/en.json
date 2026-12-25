@@ -38,6 +38,7 @@
     "find": "Find loops",
     "searching": "Looking for repeated audio…",
     "help": "Preview the last two seconds into the first two. Added regions stay in the editor until you save. Similarity refers to the original match.",
+    "quiet": "Quiet join · No repeat confirmed. Preview the transition before adding.",
     "empty": "No repeated sections found. You can still add a region manually.",
     "duration": "Choose a song between 15 seconds and 12 minutes.",
     "busy": "Another search is running. Try again shortly.",
