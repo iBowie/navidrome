@@ -1,12 +1,12 @@
-# BowPlayer fork: builds the Docker image from the `bow` branch (upstream's Dockerfile, unchanged) and pushes it to GHCR as
-#   ghcr.io/<owner>/navidrome:bow                  the latest build (what the Portainer stack runs)
-#   ghcr.io/<owner>/navidrome:<upstream tag>-bow.<n> a pinned build to roll back to (n = commits on top of the upstream tag)
+# BowPlayer fork: builds the Docker image from release and feature branches (upstream's Dockerfile, unchanged) and pushes it to GHCR as
+#   ghcr.io/<owner>/navidrome:<branch>                  the latest build for that branch (what the Portainer stack runs)
+#   ghcr.io/<owner>/navidrome:<upstream tag>-<branch>.<n> a pinned build to roll back to (n = commits on top of the upstream tag)
 # Set the repository secret PORTAINER_WEBHOOK to the stack's webhook URL to redeploy it after each push.
 name: BowPlayer image
 
 on:
   push:
-    branches: [bow]
+    branches: [bow, bow-soundscapes]
   workflow_dispatch:
 
 permissions:
@@ -14,7 +14,7 @@ permissions:
   packages: write
 
 concurrency:
-  group: bow-image
+  group: bow-image-${{ github.ref_name }}
   cancel-in-progress: true
 
 jobs:
@@ -31,8 +31,10 @@ jobs:
           # The fork holds no tags (pushing one would start upstream's release pipeline here), so take them from upstream.
           git fetch --quiet --no-tags https://github.com/navidrome/navidrome.git 'refs/tags/v*:refs/tags/v*'
           base=$(git describe --tags --abbrev=0 --match 'v*' HEAD)
+          channel=${GITHUB_REF_NAME//[^a-zA-Z0-9._-]/-}
           echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/navidrome" >> "$GITHUB_OUTPUT"
-          echo "pinned=${base}-bow.$(git rev-list --count "$base"..HEAD)" >> "$GITHUB_OUTPUT"
+          echo "channel=$channel" >> "$GITHUB_OUTPUT"
+          echo "pinned=${base}-${channel}.$(git rev-list --count "$base"..HEAD)" >> "$GITHUB_OUTPUT"
           echo "sha=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
           echo "base=${base}" >> "$GITHUB_OUTPUT"
 
@@ -51,11 +53,11 @@ jobs:
           platforms: linux/amd64
           push: true
           tags: |
-            ${{ steps.names.outputs.image }}:bow
+            ${{ steps.names.outputs.image }}:${{ steps.names.outputs.channel }}
             ${{ steps.names.outputs.image }}:${{ steps.names.outputs.pinned }}
           build-args: |
             GIT_SHA=${{ steps.names.outputs.sha }}
-            GIT_TAG=${{ steps.names.outputs.base }}-bow
+            GIT_TAG=${{ steps.names.outputs.base }}-${{ steps.names.outputs.channel }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 

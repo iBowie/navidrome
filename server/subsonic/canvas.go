@@ -1,10 +1,12 @@
 package subsonic
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/navidrome/navidrome/log"
@@ -18,6 +20,21 @@ import (
 // A song without one answers a plain 404, so clients can treat it like any missing media.
 // BowPlayer extension, advertised as "bowCanvas".
 func (api *Router) GetCanvas(w http.ResponseWriter, r *http.Request) (*responses.Subsonic, error) {
+	return api.serveSidecar(w, r, openCanvas)
+}
+
+func (api *Router) GetMusicVideo(w http.ResponseWriter, r *http.Request) (*responses.Subsonic, error) {
+	return api.serveSidecar(w, r, func(path string) (*os.File, error) {
+		base := strings.TrimSuffix(path, filepath.Ext(path)) + ".video"
+		f, err := os.Open(base + ".mp4")
+		if err == nil {
+			setVideoOffset(w, base+".json")
+		}
+		return f, err
+	})
+}
+
+func (api *Router) serveSidecar(w http.ResponseWriter, r *http.Request, open func(string) (*os.File, error)) (*responses.Subsonic, error) {
 	ctx := r.Context()
 	id, err := req.Params(r).String("id")
 	if err != nil {
@@ -32,7 +49,7 @@ func (api *Router) GetCanvas(w http.ResponseWriter, r *http.Request) (*responses
 		return nil, err
 	}
 
-	f, err := openCanvas(mf.AbsolutePath())
+	f, err := open(mf.AbsolutePath())
 	if errors.Is(err, os.ErrNotExist) {
 		http.NotFound(w, r)
 		return nil, nil
@@ -45,7 +62,7 @@ func (api *Router) GetCanvas(w http.ResponseWriter, r *http.Request) (*responses
 	if err != nil {
 		return nil, err
 	}
-	log.Debug(ctx, "Serving canvas", "id", id, "file", f.Name())
+	log.Debug(ctx, "Serving video sidecar", "id", id, "file", f.Name())
 	w.Header().Set("Content-Type", "video/mp4")
 	w.Header().Set("Cache-Control", "private, max-age=86400")
 	http.ServeContent(w, r, "", info.ModTime(), f)
@@ -61,4 +78,23 @@ func openCanvas(songPath string) (*os.File, error) {
 		return os.Open(filepath.Join(dir, "canvas.mp4"))
 	}
 	return f, err
+}
+
+func setVideoOffset(w http.ResponseWriter, path string) {
+	f, err := os.Open(path)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil || !info.Mode().IsRegular() || info.Size() > 4096 {
+		return
+	}
+	var timing struct {
+		OffsetMs *int32 `json:"offsetMs"`
+	}
+	data := make([]byte, info.Size())
+	if _, err := f.ReadAt(data, 0); err == nil && json.Unmarshal(data, &timing) == nil && timing.OffsetMs != nil {
+		w.Header().Set("X-Bow-Video-Offset-Ms", strconv.Itoa(int(*timing.OffsetMs)))
+	}
 }

@@ -75,6 +75,50 @@ var _ = Describe("GetCanvas", func() {
 		Expect(w.Code).To(Equal(http.StatusNotFound))
 	})
 
+	It("streams ranges from the music video independently of the canvas", func() {
+		write("01 - One.canvas.mp4", "canvas")
+		write("01 - One.video.mp4", "0123456789")
+		r := newGetRequest("id=s1")
+		r.Header.Set("Range", "bytes=2-4")
+
+		_, err := router.GetMusicVideo(w, r)
+
+		Expect(err).ToNot(HaveOccurred())
+		Expect(w.Code).To(Equal(http.StatusPartialContent))
+		Expect(w.Body.String()).To(Equal("234"))
+	})
+
+	DescribeTable("reports optional timing on a music video HEAD request", func(data, want string) {
+		write("01 - One.video.mp4", "movie")
+		write("01 - One.video.json", data)
+		r := newGetRequest("id=s1")
+		r.Method = http.MethodHead
+
+		_, err := router.GetMusicVideo(w, r)
+
+		Expect(err).ToNot(HaveOccurred())
+		Expect(w.Code).To(Equal(http.StatusOK))
+		Expect(w.Header().Get("X-Bow-Video-Offset-Ms")).To(Equal(want))
+		Expect(w.Body.Len()).To(BeZero())
+	},
+		Entry("intro", `{"offsetMs":3027}`, "3027"),
+		Entry("no intro", `{"offsetMs":0}`, "0"),
+		Entry("starts late", `{"offsetMs":-100}`, "-100"),
+		Entry("missing offset", `{}`, ""),
+		Entry("invalid JSON", `{`, ""),
+	)
+
+	It("never substitutes a canvas or folder video", func() {
+		write("canvas.mp4", "canvas")
+		write("video.mp4", "folder")
+		write("01 - One.canvas.mp4", "clip")
+
+		_, err := router.GetMusicVideo(w, newGetRequest("id=s1"))
+
+		Expect(err).ToNot(HaveOccurred())
+		Expect(w.Code).To(Equal(http.StatusNotFound))
+	})
+
 	It("serves byte ranges", func() {
 		write("01 - One.canvas.mp4", "0123456789")
 		r := newGetRequest("id=s1")

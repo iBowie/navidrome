@@ -170,6 +170,7 @@ func buildOSPlaylist(ctx context.Context, p model.Playlist) *responses.OpenSubso
 	pls := responses.OpenSubsonicPlaylist{}
 
 	if p.IsSmartPlaylist() {
+		pls.Smart = true
 		pls.Readonly = true
 
 		if p.EvaluatedAt != nil {

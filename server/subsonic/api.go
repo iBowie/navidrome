@@ -1,6 +1,7 @@
 package subsonic
 
 import (
+	"context"
 	"encoding/json"
 	"encoding/xml"
 	"errors"
@@ -14,12 +15,14 @@ import (
 	"github.com/navidrome/navidrome/core"
 	"github.com/navidrome/navidrome/core/artwork"
 	"github.com/navidrome/navidrome/core/external"
+	"github.com/navidrome/navidrome/core/ffmpeg"
 	lyricssvc "github.com/navidrome/navidrome/core/lyrics"
 	"github.com/navidrome/navidrome/core/metrics"
 	"github.com/navidrome/navidrome/core/playback"
 	playlistsvc "github.com/navidrome/navidrome/core/playlists"
 	"github.com/navidrome/navidrome/core/scrobbler"
 	sonicsvc "github.com/navidrome/navidrome/core/sonic"
+	"github.com/navidrome/navidrome/core/soundscapes"
 	"github.com/navidrome/navidrome/core/stream"
 	"github.com/navidrome/navidrome/log"
 	"github.com/navidrome/navidrome/model"
@@ -54,6 +57,7 @@ type Router struct {
 	lyrics            lyricssvc.Lyrics
 	transcodeDecision stream.TranscodeDecider
 	sonic             *sonicsvc.Sonic
+	soundscapes       *soundscapes.Service
 	connect           *connectHub
 	rooms             *roomHub
 }
@@ -81,6 +85,7 @@ func New(ds model.DataStore, artwork artwork.Artwork, streamer stream.MediaStrea
 		lyrics:            lyrics,
 		transcodeDecision: transcodeDecision,
 		sonic:             sonic,
+		soundscapes:       soundscapes.NewService(ds, soundscapes.NewStore(conf.Server().SoundscapeFolder.String()), ffmpeg.New()),
 		connect:           newConnectHub(),
 		rooms:             newRoomHub(),
 	}
@@ -192,6 +197,7 @@ func (api *Router) routes() http.Handler {
 			hr(r, "stream", api.Stream)
 			hr(r, "download", api.Download)
 			hr(r, "getCanvas", api.GetCanvas)
+			hr(r, "getMusicVideo", api.GetMusicVideo)
 			hr(r, "getTranscodeDecision", api.GetTranscodeDecision)
 			hr(r, "getTranscodeStream", api.GetTranscodeStream)
 		})
@@ -215,10 +221,24 @@ func (api *Router) routes() http.Handler {
 			hr(r, "deleteAvatar", api.DeleteAvatar)
 		})
 		r.Group(func(r chi.Router) {
+			hr(r, "getSoundscapes", api.GetSoundscapes)
+			hr(r, "getSoundscape", api.GetSoundscape)
+			hr(r, "getSoundscapeCover", api.GetSoundscapeCover)
+			hr(r, "getSoundscapeAsset", api.GetSoundscapeAsset)
+		})
+		r.Group(func(r chi.Router) {
 			hr(r, "getTypes", api.GetTypes)
 			hr(r.With(adminOnly), "saveTypes", api.SaveTypes)
 			hr(r, "getSongLinks", api.GetSongLinks)
 			hr(r.With(adminOnly), "saveSongLinks", api.SaveSongLinks)
+			hr(r, "getSongLoops", api.GetSongLoops)
+			hr(r.With(adminOnly), "saveSongLoops", api.SaveSongLoops)
+			hr(r, "getTags", api.GetTags)
+			hr(r, "getSongsByTags", api.GetSongsByTags)
+			hr(r, "getAlbumsByTags", api.GetAlbumsByTags)
+			hr(r, "getFavoriteTags", api.GetFavoriteTags)
+			hr(r, "getSmartDailyMix", api.GetSmartDailyMix)
+			hr(r, "getRadioSongs", api.GetRadioSongs)
 		})
 		r.Group(func(r chi.Router) {
 			hr(r, "listLocalization", api.ListLocalization)
@@ -337,7 +357,7 @@ func addHandler(r chi.Router, path string, handle func(w http.ResponseWriter, r 
 	r.HandleFunc("/"+path+".view", handle)
 }
 
-func mapToSubsonicError(err error) subError {
+func mapToSubsonicError(ctx context.Context, err error) subError {
 	switch {
 	case errors.Is(err, errSubsonic): // do nothing
 	case errors.Is(err, req.ErrMissingParam):
@@ -351,7 +371,9 @@ func mapToSubsonicError(err error) subError {
 	case errors.Is(err, stream.ErrTooManyTranscodes):
 		err = newError(responses.ErrorGeneric, "too many concurrent transcodes, please retry shortly")
 	default:
-		err = newError(responses.ErrorGeneric, fmt.Sprintf("Internal Server Error: %s", err))
+		// The text can hold server details, such as file paths: keep it in the log
+		log.Error(ctx, "Internal error in Subsonic API", err)
+		err = newError(responses.ErrorGeneric, "Internal Server Error")
 	}
 	var subErr subError
 	errors.As(err, &subErr)
@@ -361,14 +383,14 @@ func mapToSubsonicError(err error) subError {
 func sendError(w http.ResponseWriter, r *http.Request, err error) {
 	if errors.Is(err, stream.ErrTooManyTranscodes) {
 		w.Header().Set("Retry-After", strconv.Itoa(stream.RetryAfterSeconds))
-		sendResponseWithStatus(w, r, errorResponse(err), http.StatusTooManyRequests)
+		sendResponseWithStatus(w, r, errorResponse(r.Context(), err), http.StatusTooManyRequests)
 		return
 	}
-	sendResponse(w, r, errorResponse(err))
+	sendResponse(w, r, errorResponse(r.Context(), err))
 }
 
-func errorResponse(err error) *responses.Subsonic {
-	subErr := mapToSubsonicError(err)
+func errorResponse(ctx context.Context, err error) *responses.Subsonic {
+	subErr := mapToSubsonicError(ctx, err)
 	response := newResponse()
 	response.Status = responses.StatusFailed
 	response.Error = &responses.Error{Code: subErr.code, Message: subErr.Error()}

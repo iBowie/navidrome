@@ -24,6 +24,9 @@ import httpClient from '../dataProvider/httpClient'
 import { lengthMismatch, linkWarnings } from './checks'
 import { EntityPicker } from './EntityPicker'
 import { KIND_NAME_FIELD } from './fields'
+import WaveformEditor from './WaveformEditor'
+import LoopSearch from './LoopSearch'
+import { measureLoop } from './loopRating'
 
 const useStyles = makeStyles((theme) => ({
   root: { margin: '1em' },
@@ -130,6 +133,16 @@ export const LinksTable = ({ links, sourceId, sourceDuration, onAdd, onChange, o
               </TableCell>
               <TableCell>
                 <Checkbox checked={!!l.crossfade} onChange={(e) => onChange(i, { crossfade: e.target.checked || undefined })} />
+                {l.crossfade && (
+                  <WaveformEditor
+                    key={sourceId + ':' + otherId}
+                    sourceId={sourceId}
+                    targetId={otherId}
+                    title={song?.title || otherId}
+                    offsetMs={(reversed ? -1 : 1) * (l.offsetMs || 0)}
+                    onApply={(ms) => onChange(i, { offsetMs: (reversed ? -ms : ms) || undefined })}
+                  />
+                )}
                 {mismatch && (
                   <span title={`the songs differ in length by ${mismatch}s (over 3s) — switching mid-playback will jump`}>
                     <WarningIcon fontSize="small" style={{ color: 'darkorange', verticalAlign: 'middle' }} />
@@ -197,12 +210,14 @@ const LibraryData = () => {
   const [links, setLinks] = useState(null) // null = not loaded yet
   const [context, setContext] = useState([]) // [{id, name, kind: 'playlist'|'album'}] — scope for the next added link
   useEffect(() => {
+    let active = true
     setLinks(null)
     setContext([])
     if (!source) return
     get('/api/librarydata/links?ids=' + encodeURIComponent(source.id))
-      .then((r) => setLinks(r.links[source.id] || []))
+      .then((r) => active && setLinks(r.links[source.id] || []))
       .catch((e) => notify('Could not load links: ' + e.message, 'error'))
+    return () => { active = false }
   }, [source, get])
   const addLink = (target) => {
     if (!target) return
@@ -218,6 +233,40 @@ const LibraryData = () => {
       notify('Links saved')
     } catch (e) {
       notify('Could not save links: ' + e.message, 'error')
+    }
+  }
+
+  // ── Loops: named A–B regions, with a measured join rating.
+  const [loopSource, setLoopSource] = useState(null)
+  const [loops, setLoops] = useState(null)
+  const [rating, setRating] = useState(-1)
+  useEffect(() => {
+    let active = true
+    setLoops(null)
+    if (!loopSource) return
+    get('/api/librarydata/loops?ids=' + encodeURIComponent(loopSource.id))
+      .then((r) => active && setLoops(r.loops[loopSource.id] || []))
+      .catch((e) => notify('Could not load loops: ' + e.message, 'error'))
+    return () => { active = false }
+  }, [loopSource, get])
+  const updateLoop = (i, patch) => setLoops(loops.map((loop, n) => (n === i ? { ...loop, ...patch, rating: undefined } : loop)))
+  const rate = async (i) => {
+    setRating(i)
+    try {
+      const value = await measureLoop(loopSource, loops[i].start, loops[i].end)
+      setLoops(loops.map((loop, n) => (n === i ? { ...loop, rating: value } : loop)))
+    } catch (e) {
+      notify('Could not rate the loop: ' + e.message, 'error')
+    } finally {
+      setRating(-1)
+    }
+  }
+  const saveLoops = async () => {
+    try {
+      await put('/api/librarydata/loops', { id: loopSource.id, loops: loops || [] })
+      notify('Loops saved')
+    } catch (e) {
+      notify('Could not save loops: ' + e.message, 'error')
     }
   }
 
@@ -372,6 +421,43 @@ const LibraryData = () => {
             <Button variant="contained" color="primary" disabled={links === null} onClick={saveLinks} style={{ marginTop: 8 }}>
               Save
             </Button>
+          </>
+        )}
+      </Section>
+
+      <Section title="Song loop regions">
+        <div className={classes.row}>
+          <EntityPicker resource="song" label="Song" value={loopSource} onPick={setLoopSource} />
+          <Button disabled={!loops} onClick={() => setLoops([...loops, { name: 'New loop', start: 0, end: Math.min(30, loopSource.duration) }])}>
+            Add region
+          </Button>
+          {loops && loopSource && (
+            <LoopSearch key={loopSource.id} song={loopSource} loops={loops} disabled={rating >= 0}
+              onAdd={(loop) => setLoops((current) => [...current, loop])} />
+          )}
+        </div>
+        {loopSource && loops !== null && (
+          <>
+            <Table size="small">
+              <TableHead><TableRow><TableCell>Name</TableCell><TableCell>Start (seconds)</TableCell><TableCell>End (seconds)</TableCell><TableCell>Seamlessness</TableCell><TableCell /></TableRow></TableHead>
+              <TableBody>
+                {loops.map((loop, i) => (
+                  <TableRow key={i}>
+                    <TableCell><TextField fullWidth value={loop.name} onChange={(e) => updateLoop(i, { name: e.target.value })} /></TableCell>
+                    <TableCell><TextField type="number" value={loop.start} onChange={(e) => updateLoop(i, { start: Number(e.target.value) })} inputProps={{ min: 0, step: 0.001 }} /></TableCell>
+                    <TableCell><TextField type="number" value={loop.end} onChange={(e) => updateLoop(i, { end: Number(e.target.value) })} inputProps={{ min: 0, step: 0.001 }} /></TableCell>
+                    <TableCell>
+                      <WaveformEditor sourceId={loopSource.id} title={loop.name} loop={loop}
+                        disabled={rating >= 0} onApply={(patch) => updateLoop(i, patch)} />
+                      {loop.rating === undefined ? 'Not rated' : `${loop.rating.toFixed(1)}%`}
+                      <Button size="small" disabled={rating >= 0 || !(loop.end > loop.start)} onClick={() => rate(i)}>{rating === i ? 'Measuring…' : 'Rate'}</Button>
+                    </TableCell>
+                    <TableCell><IconButton size="small" aria-label="delete loop" onClick={() => setLoops(loops.filter((_, n) => n !== i))}><DeleteIcon fontSize="small" /></IconButton></TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+            <Button variant="contained" color="primary" onClick={saveLoops} style={{ marginTop: 8 }}>Save</Button>
           </>
         )}
       </Section>

@@ -20,8 +20,10 @@ vi.mock('@material-ui/core', () => ({
   Chip: () => null,
   Divider: () => null,
   FormControlLabel: () => null,
-  IconButton: ({ children, onClick }) => (
-    <button onClick={onClick}>{children}</button>
+  IconButton: ({ children, onClick, ...props }) => (
+    <button aria-label={props['aria-label']} onClick={onClick}>
+      {children}
+    </button>
   ),
   List: ({ children }) => <div>{children}</div>,
   ListItem: ({ children }) => <div>{children}</div>,
@@ -37,6 +39,12 @@ vi.mock('@material-ui/core', () => ({
   TableRow: ({ children }) => <div>{children}</div>,
   TextField: ({ label, value, onChange }) => (
     <input aria-label={label} value={value} onChange={onChange} />
+  ),
+}))
+
+vi.mock('./WaveformEditor', () => ({
+  default: ({ offsetMs, onApply }) => (
+    <button onClick={() => onApply(-125.5)}>Align {offsetMs}</button>
   ),
 }))
 
@@ -111,10 +119,20 @@ describe('LinksTable', () => {
     expect(screen.getByText('Evening mix')).toBeTruthy()
   })
 
+  it('reverses the offset when editing from side B and saves it in A to B order', () => {
+    const onChange = vi.fn()
+    renderTable({
+      onChange,
+      links: [{ a: 's2', b: 's1', crossfade: true, offsetMs: 200 }],
+    })
+    fireEvent.click(screen.getByText('Align -200'))
+    expect(onChange).toHaveBeenCalledWith(0, { offsetMs: 125.5 })
+  })
+
   it('deletes the row its button belongs to', () => {
     const onDelete = vi.fn()
     renderTable({ onDelete })
-    fireEvent.click(screen.getAllByRole('button')[1])
+    fireEvent.click(screen.getAllByLabelText('delete link')[1])
     expect(onDelete).toHaveBeenCalledWith(1)
   })
 

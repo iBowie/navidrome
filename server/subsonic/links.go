@@ -55,6 +55,7 @@ type songLink struct {
 	Context      []string `json:"context,omitempty"`
 	Merge        bool     `json:"merge,omitempty"`
 	Crossfade    bool     `json:"crossfade,omitempty"`
+	OffsetMs     float64  `json:"offsetMs,omitempty"`
 }
 
 func linksDir() string {
@@ -255,7 +256,7 @@ func (api *Router) SaveSongLinks(w http.ResponseWriter, r *http.Request) (*respo
 // sameLink compares two links field by field (songLink contains a slice, so == doesn't compile).
 func sameLink(x, l songLink) bool {
 	return x.A == l.A && x.B == l.B && x.Kind == l.Kind && x.Label == l.Label && x.ReverseLabel == l.ReverseLabel &&
-		x.Merge == l.Merge && x.Crossfade == l.Crossfade && slices.Equal(x.Context, l.Context)
+		x.Merge == l.Merge && x.Crossfade == l.Crossfade && x.OffsetMs == l.OffsetMs && slices.Equal(x.Context, l.Context)
 }
 
 func removeLinkFrom(otherID, aboutID string, l songLink) error {

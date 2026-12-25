@@ -26,13 +26,20 @@ var _ = Describe("SongLinks", func() {
 	AfterEach(func() { songLinksStore.drop() })
 
 	It("mirrors both labels to the other end's file", func() {
-		link := songLink{A: "s1", B: "s2", Kind: "version", Label: "Battle Edit", ReverseLabel: "Original"}
+		link := songLink{A: "s1", B: "s2", Kind: "version", Label: "Battle Edit", ReverseLabel: "Original", Crossfade: true, OffsetMs: 125.5}
 		Expect(WriteSongLinks("s1", []songLink{link})).To(Succeed())
 
 		for _, id := range []string{"s1", "s2"} {
 			out := ReadSongLinks([]string{id})
 			Expect(out[id]).To(Equal([]songLink{link}))
 		}
+	})
+
+	It("keeps an independently realigned mirror when deleting a link", func() {
+		writeFile("s1", `{"links":[{"a":"s1","b":"s2","kind":"version","crossfade":true,"offsetMs":125.5}]}`)
+		writeFile("s2", `{"links":[{"a":"s1","b":"s2","kind":"version","crossfade":true,"offsetMs":-30}]}`)
+		Expect(WriteSongLinks("s1", nil)).To(Succeed())
+		Expect(ReadSongLinks([]string{"s2"})["s2"]).To(HaveLen(1))
 	})
 
 	It("keeps a mirrored link whose labels diverged after an external edit", func() {
