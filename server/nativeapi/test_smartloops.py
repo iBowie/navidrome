@@ -90,6 +90,21 @@ class LoopDetection(unittest.TestCase):
         self.assertEqual(rows[0]['beats'], 80)
         self.assertTrue(any(row.get('beats') == 24 for row in rows))
 
+    def test_shared_backing_and_pulse_with_unrelated_melody(self):
+        time = np.arange(R//2)/R
+        rng = np.random.default_rng(59)
+        audio = np.zeros((48*R, 2), dtype='<f')
+        # Each eleven-note block uses a different interval modulo 11.
+        # Returning to the first note completes the cycle without reusing a pair.
+        for i in range(96):
+            note = 1 + (i % 11)*(1 + i // 11) % 11
+            backing = np.sin(2*np.pi*220*time + rng.uniform(0, 6))
+            melody = np.sin(2*np.pi*440*2**(note/12)*time + rng.uniform(0, 6))
+            wave = (backing + 0.6*melody)*np.exp(-5*time)
+            audio[i*R//2:(i+1)*R//2] = wave[:, None]
+        self.assertFalse(any(row.get('kind') == 'musical' and not row['projected']
+                             for row in suggestions(audio.tobytes())))
+
     def test_quiet_joins_are_review_only_without_repeat_scores(self):
         audio = np.random.default_rng(7).normal(0, 0.1, (36 * R, 2)).astype('<f')
         for second in (0, 6, 19, 34):

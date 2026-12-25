@@ -233,14 +233,21 @@ def musical_joins(samples):
         return
     prominence = {i: onset[i] / (threshold + onset[i-25:i-4].mean()) for i in peaks}
     anchors = sorted(peaks, key=prominence.get, reverse=True)[:80]
+    # Compare deviations from the track's usual pitch content and attack
+    # level. A common backing or steady activity can otherwise dominate both
+    # cosine scores even when the melodies differ.
+    pitches = chroma
+    chroma = chroma - chroma.mean(axis=0)
+    chroma /= np.linalg.norm(chroma, axis=1, keepdims=True) + 1e-8
+    onset = onset - onset.mean()
     phrase = None
     best = None
     for start in anchors:
         for end in anchors:
             # For short loops or late returns require a full eight beats
-            # of supporting evidence instead of just the first two attacks.
+            # of supporting evidence instead of just the first three attacks.
             local = start > len(onset)*0.55 or end-start < len(onset)*0.3
-            span = round((8 if local else 2)*beat)
+            span = round((8 if local else 3)*beat)
             if end-start < max(400, len(onset)/7) or end+span >= len(onset):
                 continue
             count = (end-start)/beat
@@ -275,7 +282,7 @@ def musical_joins(samples):
         yield musical_cut(samples, phrase, beat, False)
     projected = best is None and phrase is None and extended is None
     if projected:
-        best = projected_cadence(chroma, peaks, anchors, prominence, beat)
+        best = projected_cadence(pitches, peaks, anchors, prominence, beat)
     if best is not None:
         yield musical_cut(samples, best, beat, projected)
 
