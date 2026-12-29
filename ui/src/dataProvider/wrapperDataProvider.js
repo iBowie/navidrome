@@ -232,6 +232,13 @@ const wrapperDataProvider = {
       method: 'POST',
       body: JSON.stringify({ code }),
     }),
+  getLibraryData: async (path) =>
+    (await httpClient(`${REST_URL}/librarydata/${path}`)).json,
+  putLibraryData: (path, body) =>
+    httpClient(`${REST_URL}/librarydata/${path}`, {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    }),
   inspect: (songId) => fetchData(`${REST_URL}/inspect?id=${songId}`),
   // The endpoint answers 204 with no body, but react-admin rejects any response without a
   // `data` key, so the id stands in for one.

@@ -6,6 +6,7 @@ import { useTranslate, MenuItemLink, getResources } from 'react-admin'
 import ViewListIcon from '@material-ui/icons/ViewList'
 import AlbumIcon from '@material-ui/icons/Album'
 import LibraryMusicIcon from '@material-ui/icons/LibraryMusic'
+import { libraryPages } from '../librarydata/pages'
 import SubMenu from './SubMenu'
 import { humanize, pluralize } from 'inflection'
 import albumLists from '../album/albumLists'
@@ -57,6 +58,7 @@ const Menu = ({ dense = false }) => {
   // TODO State is not persisted in mobile when you close the sidebar menu. Move to redux?
   const [state, setState] = useState({
     menuAlbumList: true,
+    menuLibraryData: true,
     menuPlaylists: true,
     menuSharedPlaylists: true,
   })
@@ -160,14 +162,27 @@ const Menu = ({ dense = false }) => {
             dense={dense}
             exact
           />
-          <MenuItemLink
-            to="/librarydata"
-            activeClassName={classes.active}
-            primaryText={'Library data'}
-            leftIcon={<ViewListIcon />}
+          <SubMenu
+            handleToggle={() => handleToggle('menuLibraryData')}
+            isOpen={state.menuLibraryData}
             sidebarIsOpen={open}
+            name="libraryData.menu"
+            icon={<ViewListIcon />}
             dense={dense}
-          />
+          >
+            {libraryPages.map(({ id, icon: Icon }) => (
+              <MenuItemLink
+                key={id}
+                to={`/librarydata/${id}`}
+                activeClassName={classes.active}
+                primaryText={translate(`libraryData.${id}`)}
+                leftIcon={<Icon />}
+                sidebarIsOpen={open}
+                dense={dense}
+                exact
+              />
+            ))}
+          </SubMenu>
         </>
       )}
     </div>

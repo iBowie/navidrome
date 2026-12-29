@@ -1,5 +1,6 @@
 import React from 'react'
-import { Route } from 'react-router-dom'
+import { libraryPages } from './librarydata/pages'
+import { Redirect, Route } from 'react-router-dom'
 import Personal from './personal/Personal'
 import LibraryData from './librarydata/LibraryData'
 import Soundscapes from './soundscapes/Soundscapes'
@@ -9,9 +10,17 @@ const routes = [
   <Route
     exact
     path="/librarydata"
-    render={() => <LibraryData />}
+    render={() => <Redirect to={`/librarydata/${libraryPages[0].id}`} />}
     key={'librarydata'}
   />,
+  ...libraryPages.map(({ id }) => (
+    <Route
+      exact
+      key={`librarydata-${id}`}
+      path={`/librarydata/${id}`}
+      render={() => <LibraryData key={id} page={id} />}
+    />
+  )),
   <Route
     exact
     path="/soundscapes/library"

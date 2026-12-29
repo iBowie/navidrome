@@ -39,6 +39,15 @@ const url = (command, id, options) => {
   return `/rest/${command}?${params.toString()}`
 }
 
+const getLyricsBySongId = async (id) => {
+  const request = url('getLyricsBySongId', id, { enhanced: true })
+  if (!request) throw new Error()
+  const { json } = await httpClient(request)
+  const response = json['subsonic-response']
+  if (response.status !== 'ok') throw new Error()
+  return response.lyricsList?.structuredLyrics || []
+}
+
 const ping = () => httpClient(url('ping'))
 
 const reportPlaybackUrl = (mediaId, positionMs, state) =>
@@ -156,6 +165,7 @@ const streamUrl = (id, options) => {
 export default {
   url,
   ping,
+  getLyricsBySongId,
   reportPlayback,
   reportPlaybackKeepalive,
   download,

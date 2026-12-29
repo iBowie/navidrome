@@ -163,6 +163,7 @@ export const SongContextMenu = ({
             id: record.mediaFileId || record.id,
             entityKind: 'songs',
             name: record.title,
+            song: { title: record.title, artist: record.artist, duration: record.duration },
           }),
         ),
     },

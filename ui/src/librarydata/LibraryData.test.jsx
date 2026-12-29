@@ -7,6 +7,7 @@ import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
 
 vi.mock('react-admin', () => ({
   Title: () => null,
+  useTranslate: () => (key) => key,
   useGetList: vi.fn(() => ({ ids: [], data: {}, loaded: true })),
   useGetMany: vi.fn(() => ({ data: [] })),
 }))
@@ -15,7 +16,7 @@ vi.mock('@material-ui/core', () => ({
   Button: ({ children }) => <button>{children}</button>,
   Card: ({ children }) => <div>{children}</div>,
   CardContent: ({ children }) => <div>{children}</div>,
-  CardHeader: () => null,
+  CardHeader: ({ title }) => <h2>{title}</h2>,
   Checkbox: () => null,
   Chip: () => null,
   Divider: () => null,
@@ -48,7 +49,10 @@ vi.mock('./WaveformEditor', () => ({
   ),
 }))
 
-vi.mock('../dataProvider/httpClient', () => ({ default: vi.fn() }))
+vi.mock('../dataProvider', () => {
+  const provider = { getLibraryData: vi.fn(), putLibraryData: vi.fn() }
+  return { useDirectDataProvider: () => provider }
+})
 
 describe('LibraryData', () => {
   afterEach(() => {
@@ -56,8 +60,21 @@ describe('LibraryData', () => {
     vi.clearAllMocks()
   })
 
+  it.each(['types', 'links', 'loops', 'localization'])(
+    'renders only the %s editor',
+    (page) => {
+      render(<LibraryData page={page} />)
+      expect(screen.getByRole('heading').textContent).toBe('libraryData.' + page)
+      if (page !== 'localization') {
+        expect(useGetList).not.toHaveBeenCalledWith(
+          'song', expect.anything(), expect.anything(), { album_id: '-' },
+        )
+      }
+    },
+  )
+
   it('queries album songs with the react-admin v3 positional useGetList signature', () => {
-    render(<LibraryData />)
+    render(<LibraryData page="localization" />)
     expect(useGetList).toHaveBeenCalledWith(
       'song',
       { page: 1, perPage: 2000 },

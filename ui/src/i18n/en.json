@@ -1,4 +1,38 @@
 {
+  "libraryData": {
+    "menu": "Library data",
+    "types": "Playlist and album types",
+    "links": "Song links",
+    "loops": "Song loop regions",
+    "localization": "Localized tags"
+  },
+  "lyricsEditor": {
+    "reference": "Reference",
+    "search": "Search LRCLIB",
+    "track": "Track title",
+    "artist": "Artist",
+    "match": "LRCLIB recording",
+    "synced": "Synced",
+    "plain": "Plain text",
+    "idle": "Search sends only the title and artist to LRCLIB.",
+    "searching": "Searching LRCLIB…",
+    "noMatches": "No lyrics found. Try a shorter title or a different artist.",
+    "searchError": "LRCLIB search failed. Check your connection and try again.",
+    "original": "Original lyrics",
+    "translation": "Translated lyrics",
+    "paste": "Paste plain text or timed LRC, one line per lyric.",
+    "count": "%{count} lines",
+    "timing": "Add original timestamps",
+    "hint": "Use one untimed line per original line. You can omit blank instrumental lines.",
+    "loading": "Loading original lyrics…",
+    "failed": "Could not load original lyrics.",
+    "retry": "Retry",
+    "empty": "No original lyrics found. You can still add a translation.",
+    "edit": "Edit lyrics",
+    "add": "Add lyrics",
+    "close": "Close editor",
+    "heading": "Localized tags and lyrics for “%{name}”"
+  },
   "loopSearch": {
     "findOffset": "Find offset",
     "cancelSearch": "Cancel search",

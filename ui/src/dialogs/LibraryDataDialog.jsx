@@ -1,4 +1,6 @@
 import React, { useEffect, useState } from 'react'
+import { useTranslate } from 'react-admin'
+import LyricsEditor from '../librarydata/LyricsEditor'
 import { useDispatch, useSelector } from 'react-redux'
 import {
   Button,
@@ -11,7 +13,7 @@ import {
   MenuItem,
   TextField,
 } from '@material-ui/core'
-import httpClient from '../dataProvider/httpClient'
+import { useDirectDataProvider } from '../dataProvider'
 import { closeLibraryDataDialog } from '../actions'
 import { EntityPicker } from '../librarydata/EntityPicker'
 
@@ -35,22 +37,14 @@ const TYPE_SUGGESTIONS = [
 ]
 
 const KIND_FIELDS = {
-  songs: ['title', 'artist', 'lyrics'],
+  songs: ['title', 'artist'],
   albums: ['name', 'artist'],
   artists: ['name'],
 }
 
-const useJson = () => {
-  const get = async (url) => (await httpClient(url)).json
-  const put = async (url, body) => {
-    await httpClient(url, { method: 'PUT', body: JSON.stringify(body) })
-  }
-  return { get, put }
-}
-
 /** Link two songs (optionally scoped to an album/playlist). */
 const LinkView = ({ payload, onClose }) => {
-  const { get, put } = useJson()
+  const { getLibraryData: get, putLibraryData: put } = useDirectDataProvider()
   const [source, setSource] = useState(payload.source)
   const [target, setTarget] = useState(null)
   const [kind, setKind] = useState('version')
@@ -64,7 +58,7 @@ const LinkView = ({ payload, onClose }) => {
   const save = async () => {
     try {
       const r = await get(
-        '/api/librarydata/links?ids=' + encodeURIComponent(source.id),
+        'links?ids=' + encodeURIComponent(source.id),
       )
       const links = r.links[source.id] || []
       links.push({
@@ -77,7 +71,7 @@ const LinkView = ({ payload, onClose }) => {
         merge: merge || undefined,
         crossfade: crossfade || undefined,
       })
-      await put('/api/librarydata/links', { id: source.id, links })
+      await put('links', { id: source.id, links })
       onClose()
     } catch (e) {
       setError(e.message)
@@ -165,10 +159,12 @@ const LinkView = ({ payload, onClose }) => {
 
 /** Edit localized tags for one song/album/artist. */
 const LocalizationView = ({ payload, onClose }) => {
-  const { get, put } = useJson()
+  const { getLibraryData: get, putLibraryData: put } = useDirectDataProvider()
   const [lang, setLang] = useState('')
   const [values, setValues] = useState({})
   const [error, setError] = useState('')
+  const translate = useTranslate()
+  const [loading, setLoading] = useState(false)
   const fields = KIND_FIELDS[payload.entityKind]
 
   useEffect(() => {
@@ -176,25 +172,26 @@ const LocalizationView = ({ payload, onClose }) => {
   }, [payload])
 
   const load = async () => {
+    setLoading(true)
     try {
       const r = await get(
-        `/api/librarydata/localization?lang=${encodeURIComponent(lang.trim())}&kind=${payload.entityKind}&id=${encodeURIComponent(payload.id)}`,
+        `localization?lang=${encodeURIComponent(lang.trim())}&kind=${payload.entityKind}&id=${encodeURIComponent(payload.id)}`,
       )
       setValues(r.values || {})
       setError('')
     } catch (e) {
       setError(e.message)
+    } finally {
+      setLoading(false)
     }
   }
   const save = async () => {
     try {
-      await put('/api/librarydata/localization', {
+      await put('localization', {
         lang: lang.trim(),
         kind: payload.entityKind,
         id: payload.id,
-        values: Object.fromEntries(
-          Object.entries(values).filter(([, v]) => v !== ''),
-        ),
+        values,
       })
       onClose()
     } catch (e) {
@@ -206,17 +203,21 @@ const LocalizationView = ({ payload, onClose }) => {
     <>
       <DialogContent>
         <p>
-          Localized names for “{payload.name}” ({payload.entityKind}).
+          {payload.entityKind === 'songs'
+            ? translate('lyricsEditor.heading', { name: payload.name })
+            : <>Localized names for “{payload.name}” ({payload.entityKind}).</>}
         </p>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
           <TextField
             label="Language (e.g. ja)"
             value={lang}
-            onChange={(e) => setLang(e.target.value)}
+            disabled={loading}
+            onChange={(e) => { if (lang.trim()) setValues({}); setLang(e.target.value) }}
             style={{ minWidth: 180 }}
           />
           {fields.map((f) => (
             <TextField
+              disabled={loading}
               key={f}
               label={f}
               value={values[f] || ''}
@@ -225,17 +226,22 @@ const LocalizationView = ({ payload, onClose }) => {
             />
           ))}
         </div>
+        {payload.entityKind === 'songs' && (
+          <LyricsEditor key={payload.id} songId={payload.id} song={payload.song} language={lang}
+            value={values.lyrics} disabled={loading}
+            onChange={(lyrics) => setValues({ ...values, lyrics })} />
+        )}
         {error && <p style={{ color: 'red' }}>{error}</p>}
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose}>Cancel</Button>
-        <Button disabled={!lang.trim()} onClick={load}>
+        <Button disabled={loading || !lang.trim()} onClick={load}>
           Load
         </Button>
         <Button
           variant="contained"
           color="primary"
-          disabled={!lang.trim()}
+          disabled={loading || !lang.trim() || !Object.keys(values).length}
           onClick={save}
         >
           Save
@@ -247,17 +253,17 @@ const LocalizationView = ({ payload, onClose }) => {
 
 /** Set or clear the custom type of an album or playlist. */
 const TypeView = ({ payload, onClose }) => {
-  const { get, put } = useJson()
+  const { getLibraryData: get, putLibraryData: put } = useDirectDataProvider()
   const [type, setType] = useState(payload.type || '')
   const [error, setError] = useState('')
 
   const save = async () => {
     try {
-      const t = await get('/api/librarydata/types')
+      const t = await get('types')
       const map = t[payload.kind === 'album' ? 'albums' : 'playlists']
       if (type.trim()) map[payload.id] = type.trim()
       else delete map[payload.id]
-      await put('/api/librarydata/types', t)
+      await put('types', t)
       onClose()
     } catch (e) {
       setError(e.message)
@@ -306,7 +312,7 @@ export const LibraryDataDialog = () => {
   const onClose = () => dispatch(closeLibraryDataDialog())
   if (!state?.open || !state.view) return null
   return (
-    <Dialog open onClose={onClose} fullWidth maxWidth="sm">
+    <Dialog open onClose={onClose} fullWidth maxWidth={state.view === 'localization' && state.payload.entityKind === 'songs' ? 'md' : 'sm'}>
       <DialogTitle>{TITLES[state.view]}</DialogTitle>
       {state.view === 'link' && <LinkView payload={state.payload} onClose={onClose} />}
       {state.view === 'localization' && (
