@@ -237,6 +237,53 @@ var _ = Describe("MediaRetrievalController", func() {
 		})
 	})
 
+	Describe("Library Data lyrics", func() {
+		BeforeEach(func() {
+			dir := GinkgoT().TempDir()
+			conf.Update(func(c *conf.Options) { c.DataFolder = conf.NewDir(dir) })
+		})
+
+		It("merges localized tracks only for enhanced requests and reflects edits and removal", func() {
+			putRickAstleySong(ctx, ds, "song.mp3", `[{"lang":"ja","synced":true,"line":[{"start":1000,"value":"original"}]},{"kind":"translation","lang":"fr","line":[{"value":"embedded"}]}]`)
+			save := func(lang, text string) {
+				Expect(WriteLocalization(lang, "songs", "1", map[string]string{"lyrics": text})).To(Succeed())
+			}
+			read := func() []responses.StructuredLyric {
+				res, err := router.GetLyricsBySongId(newGetRequest("id=1", "enhanced=true"))
+				Expect(err).NotTo(HaveOccurred())
+				return res.LyricsList.StructuredLyrics
+			}
+			save("fr", "[00:01.000]first")
+			save("de", "plain")
+			res, err := router.GetLyricsBySongId(newGetRequest("id=1"))
+			Expect(err).NotTo(HaveOccurred())
+			Expect(res.LyricsList.StructuredLyrics).To(HaveLen(1))
+			tracks := read()
+			Expect(tracks).To(HaveLen(3))
+			Expect(tracks[0].Line[0].Value).To(Equal("original"))
+			Expect(tracks[1].Lang).To(Equal("fr"))
+			Expect(tracks[1].Kind).To(Equal("translation"))
+			Expect(tracks[1].Synced).To(BeTrue())
+			Expect(*tracks[1].Line[0].Start).To(Equal(int64(1000)))
+			Expect(tracks[1].Line[0].Value).To(Equal("first"))
+			Expect(tracks[2].Lang).To(Equal("de"))
+			Expect(tracks[2].Line[0].Value).To(Equal("plain"))
+			save("fr", "edited")
+			Expect(read()[1].Line[0].Value).To(Equal("edited"))
+			save("fr", "")
+			Expect(read()[1].Line[0].Value).To(Equal("embedded"))
+		})
+
+		It("returns translations without a local main for clients with external originals", func() {
+			putRickAstleySong(ctx, ds, "song.mp3", "[]")
+			Expect(WriteLocalization("es", "songs", "1", map[string]string{"lyrics": "example"})).To(Succeed())
+			res, err := router.GetLyricsBySongId(newGetRequest("id=1", "enhanced=true"))
+			Expect(err).NotTo(HaveOccurred())
+			Expect(res.LyricsList.StructuredLyrics).To(HaveLen(1))
+			Expect(res.LyricsList.StructuredLyrics[0].Kind).To(Equal("translation"))
+		})
+	})
+
 	Describe("GetLyrics", func() {
 		It("should return data for given artist & title", func() {
 			r := newGetRequest("artist=Rick+Astley", "title=Never+Gonna+Give+You+Up")

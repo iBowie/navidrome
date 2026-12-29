@@ -156,6 +156,9 @@ func (api *Router) GetLyricsBySongId(r *http.Request) (*responses.Subsonic, erro
 	}
 
 	enhanced, _ := req.Params(r).Bool("enhanced")
+	if enhanced {
+		structuredLyrics = localizedLyrics(r.Context(), mediaFile.ID, structuredLyrics)
+	}
 
 	response := newResponse()
 	response.LyricsList = buildLyricsList(mediaFile, structuredLyrics, enhanced)

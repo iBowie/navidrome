@@ -1,6 +1,7 @@
 package subsonic
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -8,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -15,6 +17,7 @@ import (
 
 	"github.com/navidrome/navidrome/conf"
 	"github.com/navidrome/navidrome/log"
+	"github.com/navidrome/navidrome/model"
 	"github.com/navidrome/navidrome/server/subsonic/responses"
 	"github.com/navidrome/navidrome/utils/req"
 )
@@ -217,6 +220,41 @@ func localizeObject(m map[string]any, view *langView) bool {
 }
 
 // ── Endpoints.
+
+// Read only this song so an enhanced request need not load every language's full catalog.
+func localizedLyrics(ctx context.Context, id string, tracks model.LyricList) model.LyricList {
+	dirs, err := os.ReadDir(localizationDir())
+	if err != nil {
+		return tracks
+	}
+	result := slices.Clone(tracks)
+	for _, dir := range dirs {
+		if !dir.IsDir() {
+			continue
+		}
+		lang := dir.Name()
+		fields, err := ReadLocalization(lang, "songs", id)
+		if err != nil || strings.TrimSpace(fields["lyrics"]) == "" {
+			continue
+		}
+		parsed, err := model.ParseLyrics(ctx, ".lrc", lang, []byte(fields["lyrics"]))
+		if err != nil || len(parsed) == 0 {
+			continue
+		}
+		track := parsed[0]
+		track.Kind = model.LyricKindTranslation
+		track.Lang = lang
+		i := slices.IndexFunc(result, func(t model.Lyrics) bool {
+			return t.Kind == model.LyricKindTranslation && strings.EqualFold(t.Lang, lang)
+		})
+		if i >= 0 {
+			result[i] = track
+		} else {
+			result = append(result, track)
+		}
+	}
+	return result
+}
 
 // ListLocalization answers the languages that exist, and the language the embedded tags are in
 // when a default.json names it.
